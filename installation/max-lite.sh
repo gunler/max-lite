@@ -60,11 +60,11 @@ case "${1:-}" in
       sudo systemctl daemon-reload
     fi
     box_remove
-    for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
+    for name in "$CONTAINER" "$SEARCH_CONTAINER" "$CONTAINER-gammal" "$SEARCH_CONTAINER-gammal"; do
       if has_container "$name"; then docker rm -f "$name" >/dev/null; fi
     done
     sudo rm -f -- "$COMMAND"
-    rm -rf -- "$APP" "$MODELS"
+    rm -rf -- "$APP" "$OLD_APP" "$MODELS"
     say "Borttaget. Vill du även radera samtal, minne och dokument: rm -r $DATA" ;;
   *)
     say "max-lite kod           ny engångskod för att koppla en enhet"

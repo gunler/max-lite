@@ -1,6 +1,7 @@
 # Shared by installera.sh and the max-lite command.
 HOME_DIR="${HOME:?}/.local/share/max-lite"
 APP="$HOME_DIR/app"
+OLD_APP="$HOME_DIR/app.gammal"  # only during an update, see uppdatera.sh
 DATA="$HOME_DIR/data"
 MODELS="$HOME_DIR/modeller"
 CONTAINER=max-lite-chatt

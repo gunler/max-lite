@@ -85,6 +85,8 @@ Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
 
 Skriptet skriver ut adressen och en engångskod. Samma steg uppdaterar eller lagar en befintlig installation. Samtal, minne, dokument och utseende rörs inte.
 
+Vid en uppdatering behålls den förra versionen tills den nya har svarat. Startar den nya inte, eller avbryts installationen, tas den förra tillbaka av sig själv. Vad som gick fel står då i `~/.local/share/max-lite/misslyckad-uppdatering.txt`.
+
 ## Kommandon på din Jetson
 
 | Kommando | Vad det gör |
@@ -173,6 +175,12 @@ cd backend; uv run pytest -n 4
 
 ```powershell
 cd frontend; npm test
+```
+
+Prova uppdatering och återgång utan en Jetson, i Git Bash:
+
+```bash
+bash scripts/prov-uppdatering.sh
 ```
 
 | Mapp | Innehåll |

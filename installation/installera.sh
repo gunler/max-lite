@@ -5,6 +5,16 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/gemensamt.sh"
 . "$HERE/sandlada.sh"
+. "$HERE/uppdatera.sh"
+
+unit=""
+finish() {
+  local status=$?
+  if [ -n "$unit" ]; then rm -f -- "$unit"; fi
+  update_undo
+  exit "$status"
+}
+trap finish EXIT
 
 [ "$(id -u)" -ne 0 ] || die "Kör utan sudo. Skriptet frågar när det behövs."
 
@@ -81,19 +91,16 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE"
 step "3 av 5: Programmet"
 say "Behöver administratörsrätt för att MAX Lite ska starta av sig själv."
 sudo -v
-[ ! -f "$UNIT" ] || sudo systemctl stop "$SERVICE"
 fresh="$HOME_DIR/app.ny"
 rm -rf -- "$fresh"
 mkdir -p "$fresh"
 cp -R "$HERE/bibliotek" "$HERE/gemensamt.sh" "$HERE/sandlada.sh" "$HERE/max-lite.sh" "$HERE/sticka.sh" \
   "$HERE/starta-jetson.sh" "$HERE/LAS-MIG.txt" "$fresh/"
 PYTHONPATH="$fresh/bibliotek" python3 -c 'import max_lite.app' ||
-  die "Programmet går inte att starta. Paketet kan vara skadat."
-rm -rf -- "$APP"
-mv -- "$fresh" "$APP"
+  die "Programmet går inte att starta. Paketet kan vara skadat. Inget har ändrats."
+update_begin "$fresh"
 
 unit=$(mktemp)
-trap 'rm -f -- "$unit"' EXIT
 cat > "$unit" <<UNIT
 [Unit]
 Description=MAX Lite
@@ -134,9 +141,6 @@ if ! bash "$APP/max-lite.sh" sandlada; then
 fi
 
 step "4 av 5: Startar"
-for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
-  if has_container "$name"; then docker rm -f "$name" >/dev/null; fi
-done
 # Only 127.0.0.1: the model servers have no login of their own.
 serve() {
   local name=$1
@@ -159,6 +163,7 @@ wait_for "http://127.0.0.1:$MODEL_PORT/health" 300 ||
   die "Modellen startade inte inom fem minuter. Se: docker logs $CONTAINER"
 wait_for "http://127.0.0.1:$SEARCH_PORT/health" 120 ||
   die "Sökmodellen startade inte. Se: docker logs $SEARCH_CONTAINER"
+update_done
 rm -f -- "$MODELS/$OLD_SEARCH"
 
 step "5 av 5: Klart!"
