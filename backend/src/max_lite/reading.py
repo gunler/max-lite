@@ -34,6 +34,9 @@ class Page:
     scanned: bool = False
 
 
+Source = Path | io.BytesIO
+
+
 @dataclass(frozen=True, slots=True)
 class Passage:
     text: str
@@ -41,19 +44,19 @@ class Passage:
     page: int | None
 
 
-def read(path: Path, kind: str) -> list[Page]:
+def read(path: Source, kind: str) -> list[Page]:
     if kind == ".pdf":
         return _pdf(path)
     if kind == ".docx":
         return [Page(_docx(path))]
-    raw = path.read_bytes()
+    raw = path.read_bytes() if isinstance(path, Path) else path.getvalue()
     try:
         return [Page(raw.decode("utf-8-sig"))]
     except UnicodeDecodeError:
         return [Page(raw.decode("cp1252", errors="replace"))]
 
 
-def _pdf(path: Path) -> list[Page]:
+def _pdf(path: Source) -> list[Page]:
     with _pdfium:
         try:
             pdf = pdfium.PdfDocument(path)
@@ -76,7 +79,7 @@ def _pdf(path: Path) -> list[Page]:
             pdf.close()
 
 
-def page_picture(path: Path, number: int) -> bytes | None:
+def page_picture(path: Source, number: int) -> bytes | None:
     """The page as JPEG, or nothing when it is blank."""
     with _pdfium:
         pdf = pdfium.PdfDocument(path)
@@ -92,7 +95,7 @@ def page_picture(path: Path, number: int) -> bytes | None:
     return None if lightest - darkest < 30 else pictures.jpeg(image)
 
 
-def _docx(path: Path) -> str:
+def _docx(path: Source) -> str:
     try:
         with zipfile.ZipFile(path) as archive:
             if archive.getinfo("word/document.xml").file_size > MAX_XML_BYTES:

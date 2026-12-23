@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from max_lite import config, db
+from max_lite import config, db, vault
 
 FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP")
 UNUSED_AGE_S = 24 * 3600
@@ -38,7 +38,7 @@ def save(raw: bytes) -> str:
     flat.paste(upright, mask=upright.getchannel("A"))
     picture_id = uuid.uuid4().hex
     path(picture_id).parent.mkdir(exist_ok=True)
-    path(picture_id).write_bytes(jpeg(flat))
+    vault.write(path(picture_id), jpeg(flat))
     with db.connect() as con:
         con.execute("INSERT INTO pictures (id, created) VALUES (?, ?)", (picture_id, time.time()))
     return picture_id
@@ -46,6 +46,10 @@ def save(raw: bytes) -> str:
 
 def path(picture_id: str) -> Path:
     return config.DATA / "bilder" / f"{picture_id}.jpg"
+
+
+def read(picture_id: str) -> bytes:
+    return vault.read(path(picture_id))
 
 
 def attach(picture_ids: list[str], message_id: int) -> None:

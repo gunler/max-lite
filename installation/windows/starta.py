@@ -36,6 +36,7 @@ LOW_MEMORY_MB = 5_000
 #: Others on the network can reach it with this. Windows then asks about the firewall.
 NETWORK = "--natverk" in sys.argv
 NO_GPU = "--utan-gpu" in sys.argv
+NEW_PASSWORD = "--byt-losenord" in sys.argv
 QUIET = "--prov" in sys.argv  # for tests: no browser, and no waiting for Enter
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -126,11 +127,12 @@ class Runner:
         self.job = close_together()
         self.running: dict[str, subprocess.Popen] = {}
 
-    def start(self, name: str, command: list, **environment: str) -> None:
+    def start(self, name: str, command: list, says: str = "", **environment: str) -> None:
+        """`says` is what the program gets on standard input."""
         with (LOGS / f"{name}.txt").open("wb") as log:
             process = subprocess.Popen(
                 command,
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.PIPE if says else subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 env={**os.environ, **environment},
@@ -141,6 +143,9 @@ class Runner:
         if not kernel32.AssignProcessToJobObject(self.job, int(process._handle)):
             process.kill()
             raise Stop("Windows lät inte MAX Lite hålla ordning på sina program.")
+        if says:
+            process.stdin.write(says.encode())
+            process.stdin.close()
 
     def serve(self, name: str, port: int, gpu: bool, *arguments: str | Path) -> None:
         # How much fits on the graphics card differs, so the engine decides that by itself.
@@ -184,6 +189,21 @@ def addresses() -> list[str]:
     return found
 
 
+def ask_password(app: list[str], environment: dict[str, str]) -> str:
+    """What opens the data, or nothing when it has no password. Never saved anywhere."""
+    if QUIET and not (DATA / "las.json").exists():
+        return ""
+    env = {**os.environ, **environment}
+    if NEW_PASSWORD and subprocess.run([*app, "byt-las"], env=env, check=False).returncode:
+        raise Stop("Lösenordet är inte bytt.")
+    asked = subprocess.run(
+        [*app, "las"], env=env, stdout=subprocess.PIPE, encoding="utf-8", check=False
+    )
+    if asked.returncode:
+        raise Stop("Stickan är inte upplåst.")
+    return asked.stdout
+
+
 def run(runner: Runner) -> None:
     models = json.loads((HERE / "modeller.json").read_text(encoding="utf-8"))
     for name in models.values():
@@ -220,12 +240,13 @@ def run(runner: Runner) -> None:
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONUTF8": "1",
     }
+    app = [sys.executable, "-m", "max_lite"]
+    key = ask_password(app, environment)
     begun = time.monotonic()
     print("Läser modellerna från stickan. Första gången tar det längst ...")
-    app = [sys.executable, "-m", "max_lite"]
     winbox.remove(BOX)  # left behind if the computer lost its power
     runner.start("sandlada", [*app, "prova-sandlada"], **environment)
-    runner.start("max-lite", [*app, "starta"], **environment)
+    runner.start("max-lite", [*app, "starta"], says=key, **environment)
 
     def search(gpu: bool) -> bool:
         runner.serve(
@@ -272,7 +293,9 @@ def run(runner: Runner) -> None:
     for address in addresses():
         print(f"  {address}")
     print()
-    subprocess.run([*app, "kod"], env={**os.environ, **environment}, check=False)
+    subprocess.run(
+        [*app, "kod"], env={**os.environ, **environment}, input=key, encoding="utf-8", check=False
+    )
     print("\nLåt fönstret vara öppet. Tryck Ctrl+C för att stoppa.")
     if not QUIET:
         webbrowser.open(f"http://127.0.0.1:{PORT}")

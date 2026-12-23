@@ -17,7 +17,7 @@ from collections import Counter
 from functools import partial
 from pathlib import Path
 
-from max_lite import config, db, llm, pictures, reading
+from max_lite import config, db, llm, pictures, reading, vault
 from max_lite.model import Model
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,14 @@ COMMON_WORDS = frozenset(
     "några ofta också så sin sitt över under efter innan finns länge vilken vilket vilka ur "
     "står dokumentet dokumenten filen berätta sammanfatta".split()
 )
+#: Words that stand for something said before, and ways to go on from it.
+POINTS_BACK = re.compile(
+    r"\b(det|den|de|dem|detta|dessa|denna|dess|deras|där|dit|därifrån|då|han|hon|honom|henne|hans"
+    r"|hennes|sådana?|sådant|samma)\b|^\W*(och|men|eller|så|utveckla|fortsätt|förklara mer)\b",
+    re.IGNORECASE,
+)
+THANKS = re.compile(r"\W*(tack|ok|okej|bra|toppen|perfekt|hej|hejdå)\b", re.IGNORECASE)
+FOLLOWS_BACK = 3  # questions, with the last one
 #: Questions no document answers. Some passages are near everything, and this shows which.
 EVERYDAY = (
     "Vad heter huvudstaden i Peru?",
@@ -159,9 +167,10 @@ class Library:
                     _update(document["id"], state="error", problem="Något gick fel. Se loggen.")
 
     async def _read(self, document: db.Row) -> None:
-        document_id, path = document["id"], file(document)
+        document_id = document["id"]
         _update(document_id, state="reading", problem="", done=0, total=0)
-        pages = await asyncio.to_thread(reading.read, path, document["kind"])
+        source = await asyncio.to_thread(vault.source, file(document))
+        pages = await asyncio.to_thread(reading.read, source, document["kind"])
         scanned = [page for page in pages if page.scanned]
         if len(scanned) > config.MAX_SCANNED_PAGES:
             raise reading.Unreadable(
@@ -170,7 +179,7 @@ class Library:
             )
         _update(document_id, total=len(scanned))
         for done, page in enumerate(scanned, 1):
-            picture = await asyncio.to_thread(reading.page_picture, path, page.number)
+            picture = await asyncio.to_thread(reading.page_picture, source, page.number)
             if picture:
                 page.text = await self._model.behind(
                     partial(llm.transcribe, pictures.data_url(picture))
@@ -318,11 +327,20 @@ PASSAGE = (
 
 
 def query(messages: list[db.Row]) -> str:
-    """What to look for. "And how long?" means nothing without the question before it."""
+    """What to look for. "And how long?" means nothing without the question before it, and
+    a question that stands by itself only gets worse with it."""
     asked = [m["content"] for m in messages if m["role"] == "user"]
-    if len(asked) > 1 and len(asked[-1]) < 40 and asked[-1].rstrip().endswith("?"):
-        return f"{asked[-2][-500:]} {asked[-1]}"
-    return asked[-1][:2_000]
+    first = len(asked) - 1
+    while first and len(asked) - first < FOLLOWS_BACK and _leans(asked[first]):
+        first -= 1
+    return " ".join([*(a[-500:] for a in asked[first:-1]), asked[-1][:2_000]])
+
+
+def _leans(question: str) -> bool:
+    """Whether it points back at what was said before."""
+    if THANKS.match(question) and "?" not in question:
+        return False
+    return bool(POINTS_BACK.search(question)) or not words(question)
 
 
 def any_ready() -> bool:

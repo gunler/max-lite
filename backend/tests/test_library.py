@@ -182,6 +182,23 @@ def test_follow_up_questions_search_with_the_one_before(client, says, follow):
     assert "fjorton" in asked[1][0][-1]["content"]
 
 
+@pytest.mark.parametrize(
+    ("asked", "sought"),
+    [
+        (["Får jag låna datorn?", "Vad händer om jag tappar den i golvet på vägen hem?"], 2),
+        (["Får jag låna datorn?", "Och hur länge?"], 2),
+        (["Får jag låna datorn?", "Hur länge?", "Berätta mer om det"], 3),
+        (["Får jag låna datorn?", "Och hur länge?", "Berätta mer om det"], 3),
+        (["Får jag låna datorn?", "Vad är 17 gånger 6?"], 1),
+        (["Får jag låna datorn?", "Tack, det var bra!"], 1),
+        (["Berätta om det"], 1),
+    ],
+)
+def test_what_a_follow_up_question_looks_for(asked, sought):
+    messages = [{"role": "user", "content": text} for text in asked]
+    assert library.query(messages) == " ".join(asked[-sought:])
+
+
 def test_words_are_enough_when_the_search_model_is_down(client, says, follow, model):
     asked = says("Svar")
     upload(client, "a.txt", b"Felkod 0x8007000E betyder minnesbrist.")

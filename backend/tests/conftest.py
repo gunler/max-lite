@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from max_lite import app as app_module
-from max_lite import config, db, library, llm, pairing
+from max_lite import config, db, library, llm, pairing, vault
 from max_lite.jobs import Jobs
 from max_lite.turns import Turns
 
@@ -14,6 +14,8 @@ from max_lite.turns import Turns
 @pytest.fixture(autouse=True)
 def fresh(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(config, "DATA", tmp_path)
+    vault.use(None)
+    monkeypatch.setitem(vault.SCRYPT, "n", 2**10)  # quick
     turns = Turns()
     monkeypatch.setattr(app_module, "turns", turns)
     monkeypatch.setattr(app_module, "shelf", library.Library(turns.model))

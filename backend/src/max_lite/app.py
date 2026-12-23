@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import io
 import json
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -28,6 +29,7 @@ from max_lite import (
     profile,
     reading,
     sandbox,
+    vault,
 )
 from max_lite.jobs import Jobs
 from max_lite.turns import Busy, Turn, Turns
@@ -252,12 +254,15 @@ async def add_document(request: Request) -> db.Row:
     upload = config.DATA / f"{uuid.uuid4().hex}.del"
     digest = hashlib.sha256()
     try:
-        with upload.open("wb") as out:
+        # With a password nothing readable may touch the stick, so it waits in memory.
+        with io.BytesIO() if vault.is_protected() else upload.open("wb") as out:
             async for part in request.stream():
                 digest.update(part)
                 out.write(part)
-        if not upload.stat().st_size:
-            raise HTTPException(422, "Filen är tom.")
+            if not out.tell():
+                raise HTTPException(422, "Filen är tom.")
+            if isinstance(out, io.BytesIO):
+                await run_in_threadpool(vault.write, upload, out.getvalue())
         return shelf.add(name, kind, digest.hexdigest(), upload)
     finally:
         upload.unlink(missing_ok=True)
@@ -334,10 +339,10 @@ async def add_picture(request: Request) -> dict[str, str]:
 
 
 @app.get("/api/pictures/{picture_id}")
-def picture(picture_id: str) -> FileResponse:
+def picture(picture_id: str) -> Response:
     if not pictures.exists(picture_id):
         raise HTTPException(404, "Bilden finns inte längre.")
-    return FileResponse(pictures.path(picture_id), media_type="image/jpeg")
+    return Response(pictures.read(picture_id), media_type="image/jpeg")
 
 
 @app.get("/api/conversations")

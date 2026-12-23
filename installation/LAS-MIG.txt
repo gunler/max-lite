@@ -29,4 +29,6 @@ Vill du kunna köra kod frågar starten efter administratörslösenordet.
 Sandlådan läggs då in tillfälligt, och försvinner när du stoppar.
 
 OBS
-Stickan är inte krypterad. Den som hittar den kan läsa allt på den.
+Utan lösenord kan den som hittar stickan läsa allt på den. Du får välja ett
+lösenord när du startar. Glömmer du det går inget att få tillbaka.
+Byt lösenord genom att starta med: --byt-losenord

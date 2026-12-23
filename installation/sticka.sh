@@ -117,34 +117,18 @@ cp -- "$APP/starta-jetson.sh" "$APP/LAS-MIG.txt" "$stick/"
 say "Version $(PYTHONPATH="$stick/program/bibliotek" PYTHONDONTWRITEBYTECODE=1 python3 -m max_lite version)"
 
 step "4 av 4: Samtal, minne och dokument"
-if [ -f "$stick/data/max-lite.db" ]; then
+if [ -f "$stick/data/max-lite.db" ] || [ -f "$stick/data/las.json" ] || [ -d "$stick/data.olast" ]; then
   say "Stickan har redan egna. De är orörda."
 else
-  say "Stickan är inte krypterad. Den som hittar den kan läsa allt som sparas på den."
   read -rp "Vill du ta med det du har på den här datorn? (j/N) " answer
   case "$answer" in
     [jJ]*)
-      rm -rf -- "$stick/data.ny"
-      mkdir "$stick/data.ny"
-      for folder in dokument bilder; do
-        [ ! -d "$DATA/$folder" ] || cp -R -- "$DATA/$folder" "$stick/data.ny/"
-      done
-      # A whole copy even while MAX Lite runs. The stick pairs its own devices.
-      python3 - "$DATA/max-lite.db" "$stick/data.ny/max-lite.db" <<'COPY'
-import sqlite3, sys
-old, new = sqlite3.connect(sys.argv[1]), sqlite3.connect(sys.argv[2])
-old.backup(new)
-new.execute("PRAGMA journal_mode = DELETE")
-new.execute("DELETE FROM devices")
-new.execute("DELETE FROM pairing_code")
-new.commit()
-new.execute("VACUUM")
-new.close()
-COPY
-      rm -rf -- "$stick/data"
-      mv -- "$stick/data.ny" "$stick/data"
+      # A whole copy even while MAX Lite runs, and never readable on the stick if it gets a
+      # password. The stick pairs its own devices.
+      MAX_LITE_DATA="$stick/data" PYTHONPATH="$APP/bibliotek" PYTHONDONTWRITEBYTECODE=1 \
+        python3 -m max_lite las "$DATA" >/dev/null || die "Inget kopierades. Kör max-lite sticka igen."
       say "Kopierat. Från och med nu är de två skilda åt." ;;
-    *) say "Stickan börjar tom." ;;
+    *) say "Stickan börjar tom. Du kan välja ett lösenord när du startar från den." ;;
   esac
 fi
 say "Skriver klart till stickan ..."

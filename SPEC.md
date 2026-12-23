@@ -58,6 +58,9 @@ Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rät
   av systemd när backend ansluter till en socket. Kod från modellen körs aldrig utanför sandlådan. Klarar
   sandlådan inte provet vid installationen är den avstängd.
 - Efter installationen görs inga anrop till internet.
+- Stickans data kan låsas med ett lösenord (byggt 2026-12-23): databasen med SQLCipher, filerna med AES-GCM. Nyckeln
+  är slumpad och låst med lösenordet genom scrypt. Installationen på Jetson har inget lösenord, för den startar av sig själv.
+- Det som raderas skrivs över i databasen (`secure_delete`).
 
 ## 6. Installation
 Ett kommando på en Jetson med JetPack 7.2.1:
@@ -91,8 +94,7 @@ Stopp efter varje etapp för Pers OK.
    Den provas vid varje start med en betesfil på stickan. Den håller även mot stickan, trots att exFAT saknar filrättigheter.
    På Windows ligger MAX Lite på port 8760: på en AMD-dator visades llamas egen sida i stället för MAX Lite på 8080.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
-   med 25,6 tokens/s. Programmet tar cirka 0,8 GB. Förslag: exFAT, llama.cpp med Vulkan på Windows, och ett
-   lösenord som skyddar stickans data.
+   med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.

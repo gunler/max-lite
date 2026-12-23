@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs MAX Lite from the USB stick on a Jetson. Nothing is installed: it runs as long as
 # this window is open, and everything it saves is on the stick.
-#   bash starta-jetson.sh
+#   bash starta-jetson.sh [--utan-kod] [--byt-losenord]
 set -euo pipefail
 STICK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$STICK/program/gemensamt.sh"
@@ -56,7 +56,13 @@ export MAX_LITE_SANDBOX="$BOX_STICK_PATH" MAX_LITE_LLM_URL="http://127.0.0.1:$MO
 export MAX_LITE_SEARCH_URL="http://127.0.0.1:$SEARCH_PORT"
 export PYTHONPATH="$APP/bibliotek" PYTHONDONTWRITEBYTECODE=1
 
-if [ "${1:-}" != --utan-kod ]; then
+# Opens the data, or offers a password when there is none. The key is never saved anywhere.
+case " $* " in
+  *" --byt-losenord "*) python3 -m max_lite byt-las || die "Lösenordet är inte bytt." ;;
+esac
+key=$(python3 -m max_lite las) || die "Stickan är inte upplåst."
+
+if [[ " $* " != *" --utan-kod "* ]]; then
   read -rp "Vill du kunna köra kod? Det kräver administratörslösenordet. (j/N) " answer || answer=""
   case "$answer" in
     [jJ]*)
@@ -84,7 +90,7 @@ serve sok -m "$MODELS/$SEARCH" --alias bge-m3 --port "$SEARCH_PORT" --embeddings
 serve chatt -m "$MODELS/$MODEL" --mmproj "$MODELS/$VISION" --alias chatt \
   --port "$MODEL_PORT" --ctx-size 36864 --jinja --lazy-mode on --load-mode mmap --temp 1.0 --top-p 0.95
 # Not through a function: then its number would be that of a shell, and the app would live on.
-python3 -m max_lite starta > "$LOGS/max-lite.txt" 2>&1 &
+python3 -m max_lite starta <<< "$key" > "$LOGS/max-lite.txt" 2>&1 &
 pids+=($!)
 
 alive() {
@@ -103,7 +109,8 @@ done
 say "" ; say "MAX Lite är igång från stickan ($((SECONDS - begun)) s). Öppna någon av adresserna:"
 addresses
 say ""
-python3 -m max_lite kod
+python3 -m max_lite kod <<< "$key"
+unset key
 say "" ; say "Låt fönstret vara öppet. Tryck Ctrl+C för att stoppa."
 wait -n "${pids[@]}" || true
 die "Något stannade. Se filerna i $LOGS"

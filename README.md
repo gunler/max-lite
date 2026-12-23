@@ -114,12 +114,14 @@ Vid en uppdatering behålls den förra versionen tills den nya har svarat. Start
 - Under **Anpassa** ser, ändrar och raderar du minnena. Assistenten kan bara lägga till, inte ta bort.
 - Appen letar efter något att spara innan svaret, när du skriver något om dig själv. Svaret börjar därför lite senare då.
 - Allt i minnet skickas med i varje fråga. Därför ryms högst 6 000 tecken.
+- Det du raderar skrivs över i databasen, och går inte att läsa ur filen efteråt. Säkerhetskopior du redan gjort har det kvar.
 - Text du redan skrivit i ett samtal finns kvar där även om minnet raderas.
 
 ## Dokument och bilder
 - Dra in filen i fönstret, klistra in den, eller tryck på **+**. På mobilen kan du fota direkt.
 - Biblioteket tar PDF, Word (.docx), text och Markdown, högst 50 MB och 1 000 sidor. Högst 100 sidor får vara inskannade, för de läses en i taget som bilder.
 - Appen letar i biblioteket vid varje fråga, utom när du skickar en bild. Tryck på **Fråga** vid ett dokument för att bara fråga om det.
+- Följdfrågor som "berätta mer om det" söker också på det du frågade innan. Byter du ämne söker appen bara på den nya frågan.
 - Under svaret finns **källor** med fil, sida och textstycke. Appen väljer dem genom att jämföra svaret med dokumenten, så ibland är någon med i onödan. Jämför siffror och koder där, för modellen kan läsa fel.
 - Ett dokument på högst ungefär fem sidor läses helt när du har valt det. I längre dokument läses bara de fem stycken som passar bäst, så använd **Sammanfatta** för en lång fil.
 - Högst fyra bilder per fråga. De sparas i samtalet och raderas med det.
@@ -159,7 +161,15 @@ Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite` på stickan. Grafikk
 - Kör `max-lite sticka` igen för att uppdatera. Stickans samtal, minne och dokument rörs inte.
 - Stickan har egna enheter och egna data. Inget synkas med installationen.
 - För att köra kod behövs administratörslösenordet vid varje start. Sandlådan läggs in tillfälligt och tas bort vid stopp.
-- Stickan är inte krypterad. Den som hittar den kan läsa allt på den.
+
+**Lösenord på stickan.** Första gången du startar från stickan, eller gör en ny, kan du välja ett lösenord. Då krypteras samtal, minne, dokument och bilder, och lösenordet behövs vid varje start.
+
+- Glömmer du lösenordet går inget att få tillbaka. Fyra ord som inte hör ihop är lätta att minnas och svåra att gissa.
+- Byt med `starta-jetson.sh --byt-losenord` eller `Starta-Windows.cmd --byt-losenord`.
+- Program, modeller, loggar och filnamnens slumpade nummer är inte krypterade.
+- Har stickan använts utan lösenord kan rester av det gamla finnas kvar i minneskretsarna. Är det känsligt börjar du med en ny sticka.
+- Uppdatera både Jetson-delen och Windows-delen på stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
+- Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
 
 ## Bra att veta
 - Trafiken är okrypterad HTTP. Använd den bara på ett nätverk du litar på.

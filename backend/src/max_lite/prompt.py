@@ -100,7 +100,7 @@ def build(
         kept = [i for i in ids if pictures.path(i).is_file()][: max(left, 0)]
         left -= len(kept)
         if kept:
-            urls = [pictures.data_url(pictures.path(i).read_bytes()) for i in kept]
+            urls = [pictures.data_url(pictures.read(i)) for i in kept]
             turn["content"] = [
                 *({"type": "image_url", "image_url": {"url": url}} for url in urls),
                 {"type": "text", "text": turn["content"]},

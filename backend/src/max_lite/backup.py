@@ -32,6 +32,8 @@ def save(folder: Path) -> tuple[Path, int]:
     source = config.DATA / DATABASE
     if not source.is_file():
         raise Problem("Det finns inget att kopiera än.")
+    if (config.DATA / "las.json").exists():
+        raise Problem("Datan har lösenord. Kopiera hela mappen data i stället.")
     if not folder.is_dir():
         raise Problem(f"Mappen finns inte: {folder}")
     made = datetime.now()
@@ -40,7 +42,7 @@ def save(folder: Path) -> tuple[Path, int]:
         # Next to the copy, and not in /tmp, which may be small. Only the user can read it.
         with tempfile.TemporaryDirectory(prefix=".max-lite-kopia-", dir=folder) as work:
             database, part = Path(work, DATABASE), Path(work, "kopia.zip")
-            _snapshot(source, database)
+            snapshot(source, database)
             missing = 0
             with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as out:
                 about = {"version": __version__, "created": made.isoformat(timespec="seconds")}
@@ -104,7 +106,7 @@ def restore(file: Path) -> Path | None:
     return old
 
 
-def _snapshot(source: Path, target: Path) -> None:
+def snapshot(source: Path, target: Path) -> None:
     with (
         closing(sqlite3.connect(source, timeout=10)) as old,
         closing(sqlite3.connect(target)) as new,

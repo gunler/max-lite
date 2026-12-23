@@ -6,9 +6,10 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
-from max_lite import config
+from max_lite import config, vault
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS conversations (
@@ -129,8 +130,9 @@ Row = dict[str, Any]
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     """One connection per use: committed when all went well, always closed."""
-    con = sqlite3.connect(config.DATA / "max-lite.db", timeout=10)
+    con = _open(config.DATA / "max-lite.db")
     try:
+        con.execute("PRAGMA secure_delete = ON")  # writes zeros over what is deleted
         con.row_factory = lambda cur, row: {
             col[0]: value for col, value in zip(cur.description, row, strict=True)
         }
@@ -143,6 +145,17 @@ def connect() -> Iterator[sqlite3.Connection]:
         con.close()
 
 
+def _open(path: Path) -> sqlite3.Connection:
+    key = vault.database_key()
+    if key is None:
+        return sqlite3.connect(path, timeout=10)
+    import sqlcipher3  # only the stick needs it
+
+    con = sqlcipher3.connect(path, timeout=10)
+    con.execute(f'PRAGMA key = "{key}"')
+    return con
+
+
 def init() -> None:
     config.DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
     with connect() as con:
@@ -151,6 +164,18 @@ def init() -> None:
         columns = {row["name"] for row in con.execute("PRAGMA table_info(documents)")}
         if "search_model" not in columns:  # before 0.3.2
             con.execute("ALTER TABLE documents ADD COLUMN search_model TEXT NOT NULL DEFAULT ''")
+        if con.execute("PRAGMA user_version").fetchone()["user_version"] < 1:
+            _clean_out(con)
+
+
+def _clean_out(con: sqlite3.Connection) -> None:
+    """Once: removes what was deleted before 0.8.0 but is still in the file."""
+    # The words of a document are otherwise only marked as deleted.
+    con.execute("INSERT INTO passage_words (passage_words, rank) VALUES ('secure-delete', 1)")
+    con.execute("INSERT INTO passage_words (passage_words) VALUES ('optimize')")
+    con.commit()
+    con.execute("VACUUM")
+    con.execute("PRAGMA user_version = 1")
 
 
 def create_conversation(title: str) -> Row:
