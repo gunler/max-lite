@@ -34,6 +34,21 @@ case "${1:-}" in
     box_off
     docker stop "$CONTAINER" "$SEARCH_CONTAINER" >/dev/null
     say "Stoppat, även efter omstart. Starta igen med: max-lite starta" ;;
+  kopia)
+    run kopia "${2:-$HOME}"
+    say "Kopian är inte krypterad. Den som har filen kan läsa allt. Lägg den på en annan disk." ;;
+  aterstall)
+    [ -n "${2:-}" ] || die "Skriv vilken kopia: max-lite aterstall FIL"
+    run prova-kopia "$2"
+    say "Den ersätter samtal, minne, dokument och utseende här. Det du har nu sparas i en egen mapp."
+    read -rp "Skriv ja för att fortsätta: " answer
+    [ "$answer" = ja ] || die "Inget har ändrats."
+    # Started again however it goes, but only if it was running.
+    if systemctl is-active --quiet "$SERVICE"; then
+      trap 'sudo systemctl start "$SERVICE"' EXIT
+      sudo systemctl stop "$SERVICE"
+    fi
+    run aterstall "$2" ;;
   sticka) shift; exec bash "$APP/sticka.sh" "$@" ;;
   avinstallera)
     say "Det här tar bort MAX Lite och modellerna. Samtal, minne och dokument ligger kvar i $DATA."
@@ -60,5 +75,7 @@ case "${1:-}" in
     say "max-lite starta        startar igen"
     say "max-lite version       visar versionen"
     say "max-lite sticka        gör eller uppdaterar en USB-sticka som kör utan installation"
+    say "max-lite kopia         sparar samtal, minne, dokument och utseende i en fil"
+    say "max-lite aterstall FIL hämtar tillbaka allt från en sådan fil"
     say "max-lite avinstallera  tar bort allt utom samtal, minne och dokument" ;;
 esac

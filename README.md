@@ -36,8 +36,17 @@ Skriptet skriver ut adressen och en engångskod. Samma steg uppdaterar eller lag
 | `max-lite logg` | De senaste raderna i loggen |
 | `max-lite sandlada` | Provar att sandlådan för kod håller tätt |
 | `max-lite stoppa` / `starta` | Stänger av och frigör minnet, även efter omstart, och startar igen |
+| `max-lite kopia` | Sparar samtal, minne, dokument, bilder och utseende i en fil. Skriv en mapp efter för att välja plats |
+| `max-lite aterstall FIL` | Hämtar tillbaka allt från en sådan fil |
 | `max-lite sticka` | Gör eller uppdaterar en USB-sticka som kör utan installation |
 | `max-lite avinstallera` | Tar bort allt utom samtal, minne och dokument |
+
+## Säkerhetskopia
+- Kör `max-lite kopia /sökväg/till/en/annan/disk`. Utan mapp hamnar filen i din hemmapp. Det går bra medan MAX Lite är igång.
+- Kör `max-lite aterstall FIL` för att hämta tillbaka allt. Hela kopian kontrolleras först, och inget ändras om den är skadad.
+- Kopian ersätter det du har. Det gamla flyttas till en egen mapp, `data-fore-…` i `~/.local/share/max-lite`, som du själv tar bort när allt ser rätt ut.
+- Kopplade enheter är inte med i kopian. De som är kopplade när du återställer förblir kopplade. På en ny Jetson kopplar du dem med `max-lite kod`.
+- Kopian är inte krypterad. Den som har filen kan läsa allt.
 
 ## Personlighet och minne
 - Första gången frågar figuren vad den ska heta, hur den ska se ut och hur den ska låta. Allt går att ändra under **Anpassa**, och gäller på alla enheter.
