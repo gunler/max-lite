@@ -109,7 +109,7 @@ article { max-width: 100%; overflow-wrap: anywhere; }
 article.user { align-self: flex-end; max-width: 85%; padding: 9px 15px; border-radius: 18px 18px 5px 18px; background: var(--mine); }
 article.user p { white-space: pre-wrap; }
 .remembered { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
-.remembered button { min-height: 32px; margin-left: auto; padding: 0 12px; font-size: 0.8rem; }
+.remembered button { flex: none; min-height: 32px; margin-left: auto; padding: 0 12px; font-size: 0.8rem; }
 
 @media (max-width: 479px) {
   .top .label, .composer .hint { display: none; }
