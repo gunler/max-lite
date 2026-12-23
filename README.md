@@ -221,3 +221,6 @@ bash scripts/prov-uppdatering.sh
 | `testmaterial/` | Påhittade dokument och testfrågor |
 
 Figuren i `frontend/src/figure` är kopierad från MAX Stabsassistent. Rättningar följer inte med automatiskt.
+
+## Licens
+Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser.
