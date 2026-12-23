@@ -145,6 +145,19 @@ Vid en uppdatering behålls den förra versionen tills den nya har svarat. Start
 ## USB-sticka
 Stickan kör MAX Lite på en Jetson med JetPack 7, eller en dator med Windows, utan att något installeras. Program, modeller och data ligger på stickan.
 
+### Skapa en sticka på Windows
+Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-lite/releases/latest). Den är gjord för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation, administratör eller Jetson.
+
+1. Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT.
+2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna (5,1 GB) hämtas från huggingface.co och kontrolleras. Bryts det fortsätter det där det var nästa gång.
+3. Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite` på stickan och välj ett lösenord.
+
+- Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite redan där uppdateras det, och samtal och dokument finns kvar.
+- Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
+- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet.
+- Stickan fungerar bara på Windows. Ska den också köra på en Jetson följer du stegen nedan, med en sticka på minst 16 GB. Jetson-delen uppdateras inte av programmet.
+
+### Skapa eller komplettera en sticka på Jetson
 1. Använd en sticka på minst 16 GB, helst snabb USB 3, formaterad som exFAT.
 2. Sätt i den i en Jetson där MAX Lite är installerat, och kör `max-lite sticka`. Den formaterar inte, och annat på stickan rörs inte.
 3. Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh`. Är MAX Lite igång på datorn, kör `max-lite stoppa` först.
@@ -185,6 +198,12 @@ cd backend; uv run pytest -n 4
 
 ```powershell
 cd frontend; npm test
+```
+
+Bygg programmet som skapar stickor. Det hamnar i `dist-installer`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\paketera-installer.ps1
 ```
 
 Prova uppdatering och återgång utan en Jetson, i Git Bash:

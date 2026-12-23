@@ -92,6 +92,9 @@ Stopp efter varje etapp för Pers OK.
    administratör. Koden får ett eget Python i en tillfällig mapp på datorn och når varken nätverk, filer, skärm,
    urklipp eller andra program. Den kan läsa Windows register, men inte ändra det, för annars startar inte Python.
    Den provas vid varje start med en betesfil på stickan. Den håller även mot stickan, trots att exFAT saknar filrättigheter.
+   `MAX-Lite-sticka.exe` (`scripts/paketera-installer.ps1`) gör en sticka på en Windows-dator utan Jetson. Programmet
+   ligger i filen, modellerna hämtas från samma låsta adresser som på Jetson. Jetsons motor (1 GB) är inte med: den lägger
+   `max-lite sticka` till.
    På Windows ligger MAX Lite på port 8760: på en AMD-dator visades llamas egen sida i stället för MAX Lite på 8080.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
