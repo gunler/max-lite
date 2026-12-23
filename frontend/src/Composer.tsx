@@ -1,0 +1,174 @@
+import { useLayoutEffect, useRef } from 'react';
+import type { KeyboardEvent } from 'react';
+
+import { pictureUrl } from './api';
+import type { Document } from './api';
+import { asksForCode } from './code';
+import { DOCUMENT_TYPES, stateWords } from './Library';
+
+export function Composer({
+  text,
+  think,
+  busy,
+  answering,
+  ready,
+  pictures,
+  uploading,
+  document,
+  onText,
+  onThink,
+  onFiles,
+  onRemovePicture,
+  onRemoveDocument,
+  onSend,
+  onLater,
+  onStop,
+}: {
+  text: string;
+  think: boolean;
+  busy: boolean;
+  answering: boolean;
+  /** There is something to send, and nothing it has to wait for. */
+  ready: boolean;
+  pictures: string[];
+  uploading: boolean;
+  document: Document | null;
+  onText: (text: string) => void;
+  onThink: (think: boolean) => void;
+  onFiles: (files: File[]) => void;
+  onRemovePicture: (id: string) => void;
+  onRemoveDocument: () => void;
+  onSend: () => void;
+  /** Send, but let the answer come later. */
+  onLater: () => void;
+  onStop: () => void;
+}) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${Math.min(element.scrollHeight, 200)}px`;
+  }, [text]);
+
+  function key(event: KeyboardEvent) {
+    // On a phone, Enter is the only way to get a new line.
+    const phone = matchMedia('(pointer: coarse)').matches;
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || phone) return;
+    event.preventDefault();
+    if (!answering && !busy && ready) onSend();
+  }
+
+  return (
+    <form
+      className="composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend();
+      }}
+    >
+      {(document || pictures.length > 0 || uploading) && (
+        <div className="attached">
+          {document && (
+            <span className="chip">
+              <span>
+                {document.name}
+                {document.state !== 'ready' && <small> · {stateWords(document)}</small>}
+              </span>
+              <button type="button" className="icon" onClick={onRemoveDocument} aria-label={`Fråga inte bara om ${document.name}`}>
+                ✕
+              </button>
+            </span>
+          )}
+          {pictures.map((id) => (
+            <span key={id} className="thumb">
+              <img src={pictureUrl(id)} alt="Bild att skicka" />
+              <button type="button" className="icon" onClick={() => onRemovePicture(id)} aria-label="Ta bort bilden">
+                ✕
+              </button>
+            </span>
+          ))}
+          {uploading && <small className="muted">Skickar …</small>}
+        </div>
+      )}
+      <textarea
+        ref={box}
+        rows={1}
+        value={text}
+        maxLength={30_000}
+        onChange={(event) => onText(event.target.value)}
+        onKeyDown={key}
+        onPaste={(event) => {
+          const files = [...event.clipboardData.files];
+          // Copied from Word there is both text and a picture of it. The text is meant.
+          if (!files.length || event.clipboardData.types.includes('text/plain')) return;
+          event.preventDefault();
+          onFiles(files);
+        }}
+        placeholder={document ? 'Fråga om dokumentet …' : 'Skriv något …'}
+        aria-label="Meddelande"
+        autoFocus={!matchMedia('(pointer: coarse)').matches}
+      />
+      <div className="composer-row">
+        <button
+          type="button"
+          className="toggle add"
+          onClick={() => picker.current?.click()}
+          aria-label="Lägg till bild eller dokument"
+          title="Lägg till bild eller dokument"
+        >
+          +
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept={`image/*,${DOCUMENT_TYPES}`}
+          multiple
+          hidden
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = ''; // so the same file can be picked again
+            onFiles(files);
+          }}
+        />
+        <button
+          type="button"
+          className="toggle"
+          aria-pressed={think}
+          onClick={() => onThink(!think)}
+          title="Säkrare svar på svåra frågor, men det tar längre tid"
+        >
+          Tänk efter
+        </button>
+        {think && !answering && (
+          <button
+            type="button"
+            className="suggest"
+            disabled={busy || !ready}
+            onClick={onLater}
+            title="Svaret kommer som ett jobb, och du kan chatta vidare så länge"
+          >
+            Skicka i bakgrunden
+          </button>
+        )}
+        {!think && !answering && asksForCode(text) && (
+          <button type="button" className="suggest" onClick={() => onThink(true)}>
+            Kod blir bättre med Tänk efter. Slå på
+          </button>
+        )}
+        <span className="grow" />
+        {answering ? (
+          <button type="button" className="primary" onClick={onStop}>
+            Stoppa
+          </button>
+        ) : (
+          <button className="primary" disabled={busy || !ready}>
+            Skicka
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

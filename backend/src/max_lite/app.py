@@ -1,0 +1,478 @@
+"""The web server: pages, API and who is let in."""
+
+import asyncio
+import hashlib
+import json
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
+
+from max_lite import (
+    __version__,
+    config,
+    db,
+    jobs,
+    library,
+    llm,
+    memory,
+    pairing,
+    pictures,
+    profile,
+    reading,
+    sandbox,
+)
+from max_lite.jobs import Jobs
+from max_lite.turns import Busy, Turn, Turns
+
+MAX_BODY_BYTES = 1_000_000
+OPEN_PATHS = {"/api/health", "/api/pair"}
+UPLOADS = {
+    "/api/documents": config.MAX_DOCUMENT_BYTES,
+    "/api/pictures": config.MAX_PICTURE_BYTES,
+}
+#: The model's answers are shown as Markdown. Nothing in them may load from elsewhere.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+turns = Turns()
+running = asyncio.Lock()
+shelf = library.Library(turns.model)
+work = Jobs(turns.model)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    db.init()
+    pictures.clean()
+    shelf.start()
+    work.start()
+    yield
+    await work.stop()
+    await shelf.stop()
+    await turns.stop_all()
+
+
+app = FastAPI(title="MAX Lite", version=__version__, lifespan=lifespan, docs_url=None,
+              redoc_url=None, openapi_url=None)  # fmt: skip
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    response = _refusal(request) or await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _refusal(request: Request) -> Response | None:
+    path = request.url.path
+    if not path.startswith("/api/"):
+        return None
+    if request.method not in ("GET", "HEAD"):
+        # Another site, or another service on this machine, must not act as the user.
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            return JSONResponse({"detail": "Fel ursprung."}, 403)
+    if request.method in ("POST", "PUT"):
+        # Checked before the body is read, since pairing is open to everyone.
+        length = request.headers.get("content-length", "")
+        if "transfer-encoding" in request.headers or int(length or 0) > UPLOADS.get(
+            path, MAX_BODY_BYTES
+        ):
+            return JSONResponse({"detail": "Det var för mycket på en gång."}, 413)
+    if path in OPEN_PATHS:
+        return None
+    device = pairing.device_for(request.cookies.get(pairing.COOKIE))
+    if device is None:
+        return JSONResponse({"detail": "Enheten är inte kopplad."}, 401)
+    request.state.device = device
+    return None
+
+
+class PairBody(BaseModel):
+    code: str = Field(max_length=40)
+    name: str = Field(default="", max_length=60)
+
+
+class AskBody(BaseModel):
+    text: str = Field(min_length=1, max_length=config.MAX_QUESTION_CHARS)
+    think: bool = False
+    conversation_id: str | None = None
+    pictures: list[str] = Field(default=[], max_length=config.MAX_PICTURES)
+    document_id: str | None = None
+    #: Later, after some thinking, while the chat goes on.
+    background: bool = False
+
+
+class Code(BaseModel):
+    code: str = Field(min_length=1, max_length=100_000)
+
+
+class ProfileBody(BaseModel):
+    name: str = Field(max_length=24)
+    accent: str = Field(pattern=r"^#[0-9a-f]{6}$")
+    accessory: profile.Accessory
+    tone: profile.Tone
+
+    @field_validator("name")
+    @classmethod
+    def one_line(cls, name: str) -> str:
+        name = " ".join(name.split())
+        if not name:
+            raise ValueError("empty")
+        return name
+
+
+class MemoryBody(BaseModel):
+    text: str = Field(max_length=2_000)
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "version": __version__}
+
+
+@app.post("/api/pair")
+def pair(body: PairBody) -> Response:
+    try:
+        token = pairing.pair(body.code, body.name)
+    except pairing.TooManyAttempts:
+        raise HTTPException(429, "För många försök. Vänta tio minuter.") from None
+    if token is None:
+        raise HTTPException(403, "Koden är fel eller för gammal.")
+    response = JSONResponse({"ok": True})
+    # Not "secure": the first version runs over plain http on the local network.
+    response.set_cookie(
+        pairing.COOKIE, token, max_age=pairing.COOKIE_AGE_S, httponly=True, samesite="strict"
+    )
+    return response
+
+
+@app.get("/api/status")
+async def status() -> dict[str, str | bool]:
+    return {
+        "model": await llm.health(),
+        "version": __version__,
+        "sandbox": sandbox.available(),
+    }
+
+
+@app.get("/api/devices")
+def devices(request: Request) -> list[db.Row]:
+    mine = request.state.device["id"]
+    return [{**d, "current": d["id"] == mine} for d in pairing.list_devices()]
+
+
+@app.post("/api/devices/code")
+def device_code() -> dict[str, str | int]:
+    return {"code": pairing.new_code(), "minutes": pairing.CODE_AGE_S // 60}
+
+
+@app.delete("/api/devices/{device_id}")
+def remove_device(device_id: str) -> dict[str, bool]:
+    if not pairing.remove_device(device_id):
+        raise HTTPException(404, "Enheten finns inte.")
+    return {"ok": True}
+
+
+@app.get("/api/profile")
+def get_profile() -> db.Row:
+    return profile.get()
+
+
+@app.put("/api/profile")
+def put_profile(body: ProfileBody) -> db.Row:
+    return profile.save(body.name, body.accent, body.accessory, body.tone)
+
+
+@app.get("/api/memories")
+def memories() -> list[db.Row]:
+    return memory.list_all()
+
+
+@app.post("/api/memories")
+def add_memory(body: MemoryBody) -> db.Row:
+    try:
+        return memory.add(body.text)[0]
+    except memory.Refused as err:
+        raise HTTPException(409, str(err)) from None
+
+
+@app.put("/api/memories/{memory_id}")
+def change_memory(memory_id: str, body: MemoryBody) -> db.Row:
+    try:
+        row = memory.change(memory_id, body.text)
+    except memory.Refused as err:
+        raise HTTPException(409, str(err)) from None
+    if row is None:
+        raise HTTPException(404, "Minnet finns inte längre.")
+    return row
+
+
+@app.delete("/api/memories/{memory_id}")
+def remove_memory(memory_id: str) -> dict[str, bool]:
+    if not memory.remove(memory_id):
+        raise HTTPException(404, "Minnet finns inte längre.")
+    return {"ok": True}
+
+
+@app.delete("/api/memories")
+def remove_memories() -> dict[str, bool]:
+    memory.remove_all()
+    return {"ok": True}
+
+
+@app.get("/api/documents")
+def documents() -> list[db.Row]:
+    return library.list_all()
+
+
+@app.post("/api/documents")
+async def add_document(request: Request) -> db.Row:
+    name = " ".join(unquote(request.headers.get("x-file-name", "")).split())[-150:]
+    kind = Path(name).suffix.lower()
+    if kind not in reading.KINDS:
+        raise HTTPException(415, "Biblioteket tar PDF, Word (.docx), text och Markdown.")
+    upload = config.DATA / f"{uuid.uuid4().hex}.del"
+    digest = hashlib.sha256()
+    try:
+        with upload.open("wb") as out:
+            async for part in request.stream():
+                digest.update(part)
+                out.write(part)
+        if not upload.stat().st_size:
+            raise HTTPException(422, "Filen är tom.")
+        return shelf.add(name, kind, digest.hexdigest(), upload)
+    finally:
+        upload.unlink(missing_ok=True)
+
+
+@app.delete("/api/documents/{document_id}")
+def remove_document(document_id: str) -> dict[str, bool]:
+    if not library.remove(document_id):
+        raise HTTPException(404, "Dokumentet finns inte längre.")
+    return {"ok": True}
+
+
+@app.post("/api/documents/{document_id}/retry")
+async def retry_document(document_id: str) -> db.Row:
+    if _document(document_id)["state"] == "error":
+        shelf.retry(document_id)
+    return _document(document_id)
+
+
+@app.post("/api/documents/{document_id}/summary")
+async def summarize(document_id: str) -> db.Row:
+    """All of the document, however long. The answer to a question only reads the best passages."""
+    document = _document(document_id)
+    if document["state"] != "ready":
+        raise HTTPException(409, "Dokumentet är inte läst än.")
+    for job in jobs.list_all():
+        if (
+            job["document_id"] == document_id
+            and job["kind"] == "summary"
+            and job["state"] != "done"
+        ):
+            return job
+    _room_for_job()
+    title = f"Sammanfattning av {document['name']}"
+    row = db.create_conversation(title)
+    return work.add(
+        "summary", title, row["id"], f"Sammanfatta hela {document['name']}", document_id
+    )[0]
+
+
+@app.get("/api/jobs")
+def list_jobs() -> list[db.Row]:
+    return jobs.list_all()
+
+
+@app.post("/api/jobs/{job_id}/retry")
+async def retry_job(job_id: str) -> db.Row:
+    work.retry(job_id)
+    if job := jobs.get(job_id):
+        return job
+    raise HTTPException(404, "Jobbet finns inte längre.")
+
+
+@app.delete("/api/jobs/{job_id}")
+async def remove_job(job_id: str) -> dict[str, bool]:
+    """Stops it, or takes a finished one off the list. Its answer stays in the conversation."""
+    if not await work.remove(job_id):
+        raise HTTPException(404, "Jobbet finns inte längre.")
+    return {"ok": True}
+
+
+def _room_for_job() -> None:
+    if sum(job["state"] != "done" for job in jobs.list_all()) >= jobs.MAX_WAITING:
+        raise HTTPException(409, "Kön är full. Vänta tills något jobb är klart.")
+
+
+@app.post("/api/pictures")
+async def add_picture(request: Request) -> dict[str, str]:
+    raw = await request.body()
+    try:
+        return {"id": await run_in_threadpool(pictures.save, raw)}
+    except pictures.BadPicture as err:
+        raise HTTPException(415, str(err)) from None
+
+
+@app.get("/api/pictures/{picture_id}")
+def picture(picture_id: str) -> FileResponse:
+    if not pictures.exists(picture_id):
+        raise HTTPException(404, "Bilden finns inte längre.")
+    return FileResponse(pictures.path(picture_id), media_type="image/jpeg")
+
+
+@app.get("/api/conversations")
+def conversations(q: str = "") -> list[db.Row]:
+    return db.list_conversations(q)
+
+
+@app.get("/api/conversations/{conversation_id}")
+async def conversation(conversation_id: str) -> db.Row:
+    row = _conversation(conversation_id)
+    # No await between the two: a turn that ends in between would show up in neither.
+    turn = turns.active_in(conversation_id)
+    return {**row, "messages": db.list_messages(conversation_id), "turn": turn.id if turn else None}
+
+
+@app.delete("/api/conversations/{conversation_id}")
+async def delete_conversation(conversation_id: str) -> dict[str, bool]:
+    _conversation(conversation_id)
+    if turn := turns.active_in(conversation_id):
+        await turns.stop(turn)
+    await work.leave(conversation_id)
+    db.delete_conversation(conversation_id)
+    pictures.clean()
+    return {"ok": True}
+
+
+@app.post("/api/ask")
+async def ask(body: AskBody) -> db.Row:
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Frågan är tom.")
+    if len(set(body.pictures)) < len(body.pictures) or not pictures.unused(body.pictures):
+        raise HTTPException(404, "Bilden finns inte längre. Lägg till den igen.")
+    if body.document_id and _document(body.document_id)["state"] != "ready":
+        raise HTTPException(409, "Dokumentet är inte läst än.")
+    if body.conversation_id:
+        row = _conversation(body.conversation_id)
+        if jobs.active_in(row["id"]):
+            raise HTTPException(
+                409, "Det här samtalet väntar på ett jobb. Starta ett nytt så länge."
+            )
+    else:
+        row = None
+    if body.background:
+        _room_for_job()
+        if row and turns.active_in(row["id"]):
+            raise HTTPException(409, "Vänta tills svaret är klart.")
+        row = row or db.create_conversation(title_for(text))
+        job, message = work.add(
+            "question", title_for(text), row["id"], text, body.document_id, body.pictures
+        )
+        return {"conversation": row, "message": message, "turn": None, "job": job}
+    row = row or db.create_conversation(title_for(text))
+    try:
+        turn, message = turns.start(row["id"], text, body.think, body.pictures, body.document_id)
+    except Busy:
+        raise HTTPException(409, "Vänta tills svaret är klart.") from None
+    return {"conversation": row, "message": message, "turn": turn.id, "job": None}
+
+
+@app.post("/api/messages/{message_id}/runs")
+async def run_code(message_id: int, body: Code) -> db.Row:
+    """Runs code from an answer. Every call is a yes from the user."""
+    message = db.get_message(message_id)
+    if message is None or message["role"] != "assistant":
+        raise HTTPException(404, "Svaret finns inte längre.")
+    if not sandbox.in_message(body.code, message["content"]):
+        raise HTTPException(422, "Koden står inte i svaret.")
+    if running.locked():
+        raise HTTPException(409, "Något annat körs just nu. Vänta tills det är klart.")
+    async with running:
+        try:
+            result = await sandbox.run(body.code)
+        except sandbox.Unavailable as err:
+            raise HTTPException(503, str(err)) from None
+    if db.get_message(message_id) is None:
+        raise HTTPException(404, "Svaret finns inte längre.")
+    return sandbox.save(message_id, body.code, result)
+
+
+@app.get("/api/turns/{turn_id}/events")
+async def events(request: Request, turn_id: str, start: int = 0) -> StreamingResponse:
+    turn = _turn(turn_id)
+    # The browser reconnects by itself and says what it saw last.
+    last = request.headers.get("last-event-id", "")
+    if last.isdecimal():
+        start = int(last) + 1
+
+    async def lines() -> AsyncIterator[str]:
+        async for number, event in turn.follow(start):
+            yield f"id: {number}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(lines(), media_type="text/event-stream")
+
+
+@app.post("/api/turns/{turn_id}/stop")
+async def stop(turn_id: str) -> dict[str, bool]:
+    await turns.stop(_turn(turn_id))
+    return {"ok": True}
+
+
+def title_for(text: str) -> str:
+    line = " ".join(text.splitlines()[0].split())
+    return line if len(line) <= 60 else f"{line[:59].rstrip()}…"
+
+
+def _conversation(conversation_id: str) -> db.Row:
+    row = db.get_conversation(conversation_id)
+    if row is None:
+        raise HTTPException(404, "Samtalet finns inte.")
+    return row
+
+
+def _document(document_id: str) -> db.Row:
+    row = library.get(document_id)
+    if row is None:
+        raise HTTPException(404, "Dokumentet finns inte längre.")
+    return row
+
+
+def _turn(turn_id: str) -> Turn:
+    turn = turns.get(turn_id)
+    if turn is None:
+        raise HTTPException(404, "Svaret finns inte längre.")
+    return turn
+
+
+@app.get("/")
+def page() -> Response:
+    index = config.WEB / "index.html"
+    if not index.is_file():
+        return Response("Gränssnittet är inte byggt.", 503, media_type="text/plain; charset=utf-8")
+    # The page names its assets by content, so only the page itself can be stale.
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+if config.WEB.is_dir():
+    app.mount("/", StaticFiles(directory=config.WEB), name="web")

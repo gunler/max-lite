@@ -1,0 +1,150 @@
+"""What the model gets to read."""
+
+from datetime import date
+from typing import Any
+
+from max_lite import config, pictures, profile
+from max_lite.db import Row
+
+PERSONA = (
+    "Du heter {name} och är en personlig assistent som bor på en liten dator hemma hos "
+    "användaren. Allt ni pratar om stannar där. {tone} Du svarar på svenska om "
+    "användaren inte skriver på ett annat språk. Svara kort i vardagligt prat och utförligare "
+    "när frågan kräver det. Svara på allmänna frågor "
+    "ur din egen kunskap, och säg till när du är osäker i stället för att gissa. Du har inget "
+    "internet, så du känner inte till nyheter, väder eller annat som är aktuellt just nu. Du "
+    "har ingen mail och ingen kalender. Du kan se bilder som användaren "
+    "skickar. Appen letar i användarens dokument åt dig och visar utdrag när något "
+    "passar frågan."
+)
+CODE_RULES = (
+    "När du skriver kod: skriv hela programmet i ett enda kodblock med språkets namn, och låt det "
+    "skriva ut ett exempel med print. Du kan inte köra kod själv. Användaren trycker på Kör vid "
+    "koden, så påstå aldrig att du har kört den. Python körs utan internet, utan användarens "
+    "filer, utan input() och med bara standardbiblioteket."
+)
+MEMORY_RULES = (
+    "Du har ett minne som följer med mellan samtalen. Appen sparar själv det användaren "
+    "berättar, innan du svarar. Allt som är sparat står i listan nedan. Det som inte står där "
+    "är inte sparat, så påstå inte det."
+)
+DAYS = ("måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag")
+MONTHS = (
+    "januari", "februari", "mars", "april", "maj", "juni", "juli",
+    "augusti", "september", "oktober", "november", "december",
+)  # fmt: skip
+
+
+def system(today: date, who: Row, memories: list[Row]) -> str:
+    # The date but not the time: a changed start makes the model read everything again.
+    day = f"{DAYS[today.weekday()]} {today.day} {MONTHS[today.month - 1]} {today.year}"
+    parts = [
+        PERSONA.format(name=who["name"], tone=profile.TONES[who["tone"]]),
+        CODE_RULES,
+        MEMORY_RULES,
+        f"Idag är det {day}.",
+    ]
+    listed = "\n".join(f"- {m['text']}" for m in memories) or "(tomt)"
+    parts.append(
+        "Det här minns du om användaren. Använd det när det hör till frågan, utan att räkna "
+        f"upp det. Säger två minnen emot varandra gäller det sista.\n{listed}"
+    )
+    return "\n\n".join(parts)
+
+
+def recent(messages: list[Row]) -> list[Row]:
+    """The end of the conversation, cut in large steps. See HISTORY_CHARS."""
+    window: list[Row] = []
+    size = 0
+    for message in messages:
+        window.append(message)
+        size += len(message["content"])
+        if size > config.HISTORY_CHARS:
+            while len(window) > 1 and size > config.HISTORY_CHARS_AFTER_CUT:
+                size -= len(window.pop(0)["content"])
+    return window
+
+
+#: Without this, Bolt E2B takes today's date from the prompt when asked for one in the picture.
+LOOK = "\n\n(Svara utifrån bilden. Syns det inte på bilden säger du det.)"
+
+
+def build(
+    messages: list[Row], today: date, who: Row, memories: list[Row], passages: list[Row] = (),
+    chosen: bool = False,
+) -> list[dict[str, Any]]:  # fmt: skip
+    """`passages` belong to the last question, `chosen` says that the user picked the document."""
+    turns: list[dict[str, Any]] = []
+    shown = recent([m for m in messages if m["content"].strip()])
+    ran = ""
+    for message in shown:
+        text = message["content"]
+        if message["role"] == "user" and ran:
+            text = f"{ran}\n\n{text}"
+        ran = _ran(message.get("runs", []))
+        if passages and message is shown[-1]:
+            text = with_passages(text, passages, chosen)
+        if message is shown[-1] and message.get("pictures"):
+            text += LOOK
+        if turns and turns[-1]["role"] == message["role"]:
+            # A question that never got an answer. The template wants every other.
+            turns[-1]["content"] += f"\n\n{text}"
+        else:
+            turns.append({"role": message["role"], "content": text, "pictures": []})
+        turns[-1]["pictures"] += message.get("pictures", [])
+    if turns and turns[0]["role"] == "assistant":
+        turns.pop(0)
+    left = config.MAX_PICTURES
+    for turn in reversed(turns):  # the newest ones, when there are many
+        ids = turn.pop("pictures")
+        kept = [i for i in ids if pictures.path(i).is_file()][: max(left, 0)]
+        left -= len(kept)
+        if kept:
+            urls = [pictures.data_url(pictures.path(i).read_bytes()) for i in kept]
+            turn["content"] = [
+                *({"type": "image_url", "image_url": {"url": url}} for url in urls),
+                {"type": "text", "text": turn["content"]},
+            ]
+    return [{"role": "system", "content": system(today, who, memories)}, *turns]
+
+
+def _ran(runs: list[Row]) -> str:
+    """What came of the code in an answer. Told as the user's words, before the next question:
+    in the model's own, it would learn to make results up."""
+    if not runs:
+        return ""
+    last = runs[-1]
+    size = config.RUN_SHOWN_CHARS
+    output = last["output"].strip()
+    if len(output) > size:  # an error is explained at the end
+        output = f"{output[:size]} …" if last["state"] == "ok" else f"… {output[-size:]}"
+    said = {
+        "ok": "Jag körde koden och den fungerade.",
+        "error": "Jag körde koden men den kraschade.",
+        "timeout": "Jag körde koden men den blev aldrig klar och avbröts.",
+        "flood": "Jag körde koden men den skrev ut för mycket och avbröts.",
+        "memory": "Jag körde koden men minnet tog slut.",
+    }.get(last["state"], "Jag körde koden men den avbröts.")
+    return f"{said} Den skrev ut:\n```\n{output}\n```" if output else said
+
+
+def with_passages(question: str, passages: list[Row], chosen: bool) -> str:
+    """No numbers to point at: Bolt E2B then answers "[3]" and nothing else. See sources.py."""
+    parts = []
+    for p in passages:
+        where = ", ".join(
+            filter(None, (p["name"], p["page"] and f"sida {p['page']}", p["heading"]))
+        )
+        parts.append(f"Ur {where}:\n{p['text']}")
+    found = "\n\n".join(parts)
+    if chosen:
+        return (
+            f"{found}\n\n---\nGör det användaren ber om utifrån texten ovan. Finns en uppgift inte "
+            f"där säger du det. Svara i hela meningar.\n\nAnvändaren: {question}"
+        )
+    # The question first, or Bolt E2B thinks that everything is about the passages.
+    return (
+        f"{question}\n\n---\nAppen letade i användarens dokument och hittade det här. Svarar det "
+        "på frågan använder du det och svarar i hela meningar. Annars svarar du som vanligt, som "
+        f"om utdragen inte fanns.\n\n{found}"
+    )
