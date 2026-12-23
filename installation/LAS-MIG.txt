@@ -32,3 +32,7 @@ OBS
 Utan lösenord kan den som hittar stickan läsa allt på den. Du får välja ett
 lösenord när du startar. Glömmer du det går inget att få tillbaka.
 Byt lösenord genom att starta med: --byt-losenord
+
+LICENSER
+MAX Lite är fri programvara (MIT). Licenserna för Windows-delen står i
+LICENSER.txt.

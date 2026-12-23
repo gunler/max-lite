@@ -223,4 +223,4 @@ bash scripts/prov-uppdatering.sh
 Figuren i `frontend/src/figure` är kopierad från MAX Stabsassistent. Rättningar följer inte med automatiskt.
 
 ## Licens
-Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser.
+Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser. Texterna för Windows-delen står i `LICENSER.txt` på stickan. Bygget skapar filen och stoppar om någon text saknas.

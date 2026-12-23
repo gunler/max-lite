@@ -54,9 +54,19 @@ Get-ChildItem "$new\motor" -Filter '*-impl.dll' | Where-Object Name -ne 'llama-s
 Remove-Item "$new\motor\ggml-rpc.dll"
 Remove-Item $all -Recurse -Force
 Expand-Archive $files[1].Path "$new\python"
-# The engine needs Microsoft's C++ library, which a new computer may lack. Microsoft allows
-# that it goes with a program. Python brings the rest.
+# The engine needs Microsoft's C++ library, which a new computer may lack. Python brings the
+# rest. Microsoft lets those with a licensed Visual Studio (Community is free) spread the file
+# from its Redist folder. Its terms do not mention the copy in Windows, used without one.
 $cpp = "$env:SystemRoot\System32\msvcp140.dll"
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$studio = 'Community', 'Professional', 'Enterprise' | ForEach-Object { "Microsoft.VisualStudio.Product.$_" }
+$found = if (Test-Path $vswhere) {
+    & $vswhere -products $studio -property installationPath |
+        ForEach-Object { Get-Item "$_\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\msvcp140.dll" -ErrorAction SilentlyContinue } |
+        Sort-Object { [version]$_.VersionInfo.FileVersionRaw } | Select-Object -Last 1
+}
+if ($found) { $cpp = $found.FullName }
+else { Write-Warning 'Visual Studio saknas. msvcp140.dll tas från Windows, vilket Microsofts villkor inte nämner.' }
 if ((Get-AuthenticodeSignature $cpp).Status -ne 'Valid') { throw "$cpp har ingen giltig signatur." }
 Copy-Item $cpp, "$new\python\vcruntime140.dll", "$new\python\vcruntime140_1.dll" "$new\motor"
 [IO.File]::WriteAllText("$new\python\python312._pth", "python312.zip`n.`n..\bibliotek`n")
@@ -86,6 +96,7 @@ $json = @{ chat = $names.MODEL; vision = $names.VISION; search = $names.SEARCH }
 [IO.File]::WriteAllText("$new\modeller.json", $json)
 Copy-Item "$root\installation\windows\starta.py" $new
 Copy-Item "$root\installation\windows\Starta-Windows.cmd", "$root\installation\LAS-MIG.txt" $out
+Invoke-Step 'Licenser' { & "$new\python\python.exe" "$PSScriptRoot\licenser.py" $new "$out\LICENSER.txt" }
 Invoke-Step 'Provar' { & "$new\python\python.exe" -c 'import max_lite.app; print(max_lite.app.__version__)' }
 Get-ChildItem $new -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
 $size = [math]::Round((Get-ChildItem $new -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
@@ -98,6 +109,6 @@ if ($Sticka) {
     Copy-Item $new "$stick\windows.ny" -Recurse
     if (Test-Path "$stick\windows") { Remove-Item "$stick\windows" -Recurse -Force }
     Rename-Item "$stick\windows.ny" 'windows'
-    Copy-Item "$out\Starta-Windows.cmd", "$out\LAS-MIG.txt" $stick
+    Copy-Item "$out\Starta-Windows.cmd", "$out\LAS-MIG.txt", "$out\LICENSER.txt" $stick
     Write-Host "Klart. Starta med $stick\Starta-Windows.cmd"
 }

@@ -21,7 +21,7 @@ $work = Join-Path $out 'arbete'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory $work | Out-Null
 Invoke-Step 'Packar' {
-    & "$env:SystemRoot\System32\tar.exe" -a -cf "$work\paket.zip" -C "$root\dist-windows" windows Starta-Windows.cmd LAS-MIG.txt
+    & "$env:SystemRoot\System32\tar.exe" -a -cf "$work\paket.zip" -C "$root\dist-windows" windows Starta-Windows.cmd LAS-MIG.txt LICENSER.txt
 }
 
 # The same models, addresses and checksums as on the Jetson.
