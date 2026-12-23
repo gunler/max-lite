@@ -1,8 +1,66 @@
+<div align="center">
+
+<img src="frontend/public/ikon.svg" width="96" alt="">
+
 # MAX Lite
 
-En personlig assistent som bor på en Jetson Orin Nano (8 GB). Allt körs lokalt. Kraven finns i [SPEC.md](SPEC.md).
+**En personlig assistent som bor hemma hos dig, på en Jetson Orin Nano.**
 
-**Läge:** alla sex etapper är klara. Alla funktioner finns. USB-stickan fungerar på Jetson. Windows-delen fungerar från stickan på Intel Arc B570, Nvidia, AMD och bara processor. Sandlådan för Windows håller från stickan.
+Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
+Allt körs lokalt. Inget moln, ingen telemetri.
+
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
+
+<img src="docs/bilder/chatt.png" width="860" alt="MAX Lite svarar på en fråga om ett dokument och visar källorna under svaret">
+
+</div>
+
+## Vad den kan
+
+| | |
+|---|---|
+| **Levande figur** | Visar vad som faktiskt pågår: lyssnar, letar, läser, tänker, skriver eller kör kod |
+| **Minne** | Sparar det du berättar. Du ser, ändrar och raderar allt |
+| **Dokument med källor** | PDF, Word, text och Markdown. Under svaret står filen och textstycket det bygger på |
+| **Bilder** | Dra in, klistra in eller fota med mobilen. Inskannade sidor läses också |
+| **Kod i sandlåda** | Python körs utan nätverk och utan dina filer, och bara när du trycker på **Kör** |
+| **Bakgrundsjobb** | Sammanfattar långa dokument medan du chattar vidare |
+| **USB-sticka** | Samma assistent på Jetson eller Windows, utan att något installeras |
+| **Säkerhetskopia** | Ett kommando sparar allt i en fil, ett annat hämtar tillbaka det |
+
+## Så ser den ut
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/bilder/kod.png" alt="Ett svar med ett kodblock i ljust läge"><br><b>Kod</b> att kopiera eller ladda ner</td>
+    <td width="50%"><img src="docs/bilder/anpassa.png" alt="Panelen Anpassa med namn, färg och accessoar"><br><b>Anpassa</b> namn, färg, accessoar och ton</td>
+  </tr>
+  <tr>
+    <td><img src="docs/bilder/dokument.png" alt="Dokumentbiblioteket"><br><b>Dokument</b> att fråga om eller sammanfatta</td>
+    <td align="center"><img src="docs/bilder/mobil-ljus.png" width="50%" alt="MAX Lite i mobilen"><br><b>Mobilen</b> med samma samtal och minne</td>
+  </tr>
+</table>
+
+<sub>Bilderna är tagna på en Windows-dator med påhittade data. Svaren kommer från den större modellen Nemotron 3.5 Bolt E4B. På Jetson används E2B, så svaren där kan bli annorlunda.</sub>
+
+## Så hänger det ihop
+
+```mermaid
+flowchart LR
+    enhet["Dator eller mobil"] -->|"hemnätverket"| app
+    subgraph jetson["Jetson Orin Nano, 8 GB"]
+        app["MAX Lite<br>FastAPI och React"] --> data[("SQLite<br>samtal, minne, dokument")]
+        app -->|"bara 127.0.0.1"| chatt["Nemotron 3.5 Bolt E2B<br>chatt och bilder"]
+        app -->|"bara 127.0.0.1"| sok["BGE-M3<br>dokumentsökning"]
+        app -->|"socket"| lada["Sandlåda<br>inget nätverk, inga filer"]
+    end
+```
+
+- **Privat:** modellerna nås bara från datorn själv, och efter installationen görs inga anrop till internet.
+- **Kopplade enheter:** varje dator och mobil kopplas en gång med en engångskod.
+- **Snabb nog:** cirka 25 tokens per sekund på Jetson.
+
+**Läge:** alla sex etapper i [SPEC.md](SPEC.md) är byggda. USB-stickan är provad på Jetson och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
@@ -116,5 +174,13 @@ cd backend; uv run pytest -n 4
 ```powershell
 cd frontend; npm test
 ```
+
+| Mapp | Innehåll |
+|---|---|
+| `backend/` | Chatt, minne, dokument, jobb och sandlåda |
+| `frontend/` | Webbgränssnittet och figuren |
+| `installation/` | Installation, kommandot `max-lite` och USB-stickan |
+| `scripts/` | Bygger paketen, och prov för Jetson |
+| `testmaterial/` | Påhittade dokument och testfrågor |
 
 Figuren i `frontend/src/figure` är kopierad från MAX Stabsassistent. Rättningar följer inte med automatiskt.
