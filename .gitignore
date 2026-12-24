@@ -11,3 +11,9 @@ backend/src/max_lite/web/
 hamtat/
 dist-windows/
 dist-installer/
+dist-android/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/bygge/
+android/local.properties

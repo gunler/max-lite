@@ -19,6 +19,12 @@ SEARCH_URL = os.environ.get("MAX_LITE_SEARCH_URL", "http://127.0.0.1:8101").rstr
 #: With another name here, the documents get new vectors at the next start.
 SEARCH_MODEL = os.environ.get("MAX_LITE_SEARCH_MODEL", "bge-m3")
 LLM_MODEL = os.environ.get("MAX_LITE_LLM_MODEL", "chatt")
+#: On a phone every app reaches 127.0.0.1, so there the model wants a key.
+LLM_KEY = os.environ.get("MAX_LITE_LLM_KEY", "")
+#: Off on Android, which has neither the search model nor the vision model yet.
+FILES = os.environ.get("MAX_LITE_FILES", "1") != "0"
+#: What the model runs on, in Swedish. Only the Android app fills it in, since it tests that itself.
+ENGINE = ""
 
 #: The model is started with 36 864 tokens. Swedish text runs at about three
 #: characters per token, so this leaves room for the answer and for thinking.

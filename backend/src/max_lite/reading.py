@@ -8,8 +8,6 @@ from pathlib import Path
 from threading import Lock
 from xml.etree import ElementTree
 
-import pypdfium2 as pdfium
-
 from max_lite import config, pictures
 
 KINDS = (".pdf", ".docx", ".txt", ".md")
@@ -57,6 +55,8 @@ def read(path: Source, kind: str) -> list[Page]:
 
 
 def _pdf(path: Source) -> list[Page]:
+    import pypdfium2 as pdfium  # not in the Android app, see scripts/paketera-android.ps1
+
     with _pdfium:
         try:
             pdf = pdfium.PdfDocument(path)
@@ -81,6 +81,8 @@ def _pdf(path: Source) -> list[Page]:
 
 def page_picture(path: Source, number: int) -> bytes | None:
     """The page as JPEG, or nothing when it is blank."""
+    import pypdfium2 as pdfium  # not in the Android app, see scripts/paketera-android.ps1
+
     with _pdfium:
         pdf = pdfium.PdfDocument(path)
         try:

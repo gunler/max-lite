@@ -9,6 +9,7 @@ export function Drawer({
   open,
   current,
   version,
+  engine,
   refresh,
   onClose,
   onOpen,
@@ -17,6 +18,8 @@ export function Drawer({
   open: boolean;
   current: string | null;
   version: string;
+  /** What the model runs on. Only the Android app knows. */
+  engine: string;
   /** Changes when the list may be out of date. */
   refresh: unknown;
   onClose: () => void;
@@ -139,7 +142,15 @@ export function Drawer({
         </ul>
         {found?.length === 0 && <p className="muted">{search ? 'Inget samtal matchar.' : 'Inga samtal än.'}</p>}
         {open && <Devices />}
-        <p className="muted version">MAX Lite {version}</p>
+        <p className="muted version">
+          MAX Lite {version}
+          {engine && (
+            <>
+              <br />
+              {engine}
+            </>
+          )}
+        </p>
       </div>
     </dialog>
   );

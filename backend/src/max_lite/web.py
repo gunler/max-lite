@@ -182,7 +182,7 @@ def _read(content: bytes, kind: str, charset: str | None) -> list[reading.Page]:
     if kind == "application/pdf":
         try:
             pages = reading.read(io.BytesIO(content), ".pdf")
-        except reading.Unreadable:
+        except (reading.Unreadable, ImportError):  # there is no PDF reader on Android
             return []
         kept, size = [], 0
         for page in pages:
@@ -213,7 +213,7 @@ async def _best(question: str, passages: list[db.Row]) -> list[db.Row]:
     by_word = sorted(range(len(passages)), key=lambda i: -sum(worth[w] for w in has[i]))
     by_word = by_word[:COMPARED]
     orders = [by_word]
-    if len(by_word) > 1:
+    if config.FILES and len(by_word) > 1:
         try:
             near = await library.likeness(
                 question, [(passages[i]["name"], passages[i]["heading"], passages[i]["text"])

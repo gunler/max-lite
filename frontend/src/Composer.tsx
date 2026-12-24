@@ -16,6 +16,7 @@ export function Composer({
   pictures,
   uploading,
   document,
+  takesFiles,
   onText,
   onThink,
   onWeb,
@@ -37,6 +38,8 @@ export function Composer({
   pictures: string[];
   uploading: boolean;
   document: Document | null;
+  /** Not in the Android app yet. */
+  takesFiles: boolean;
   onText: (text: string) => void;
   onThink: (think: boolean) => void;
   onWeb: (web: boolean) => void;
@@ -119,15 +122,17 @@ export function Composer({
         autoFocus={!matchMedia('(pointer: coarse)').matches}
       />
       <div className="composer-row">
-        <button
-          type="button"
-          className="toggle add"
-          onClick={() => picker.current?.click()}
-          aria-label="Lägg till bild eller dokument"
-          title="Lägg till bild eller dokument"
-        >
-          +
-        </button>
+        {takesFiles && (
+          <button
+            type="button"
+            className="toggle add"
+            onClick={() => picker.current?.click()}
+            aria-label="Lägg till bild eller dokument"
+            title="Lägg till bild eller dokument"
+          >
+            +
+          </button>
+        )}
         <input
           ref={picker}
           type="file"

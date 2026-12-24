@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bakgrund">#f5f7fa</color>
+    <color name="text">#0b1f3a</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bakgrund</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:colorAccent">#1d4c86</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+// Built by scripts/paketera-android.ps1, which fills app/bygge first.
+def made = file('bygge')
+def emulator = project.hasProperty('emulator')
+
+// The model is locked in one place, the same as for the Jetson and the stick.
+def common = [:]
+file('../../installation/gemensamt.sh').eachLine('UTF-8') { line ->
+    def m = line =~ /^(MODEL\w*)=(\S+)$/
+    if (m) common[m[0][1]] = m[0][2].replace('$MODEL', common['MODEL'] ?: '')
+}
+def maxLite = (file('../../backend/src/max_lite/__init__.py').getText('UTF-8') =~ /__version__ = "([\d.]+)"/)[0][1]
+def (major, minor, patch) = maxLite.tokenize('.')*.toInteger()
+
+android {
+    namespace = 'se.maxlite'
+    compileSdk = 36
+    ndkVersion = '29.0.14206865'
+
+    defaultConfig {
+        applicationId = 'se.maxlite'
+        minSdk = 30
+        targetSdk = 36
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = maxLite
+        ndk { abiFilters emulator ? 'x86_64' : 'arm64-v8a' }
+        buildConfigField 'boolean', 'EMULATOR', "$emulator"
+        buildConfigField 'String', 'MODEL', "\"${common.MODEL}\""
+        buildConfigField 'String', 'MODEL_URL', "\"${common.MODEL_URL}\""
+        buildConfigField 'String', 'MODEL_SHA', "\"${common.MODEL_SHA}\""
+        buildConfigField 'long', 'MODEL_BYTES', "${common.MODEL_BYTES}L"
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        // Android only updates an app that is signed with the same key, and this one stays on the
+        // computer (~/.android/debug.keystore). The app is not for the Play store.
+        release { signingConfig = signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    sourceSets { main { jniLibs.srcDirs = ["$made/motor"] } }
+    // llama-server is started as a program, so it has to be a real file on the phone.
+    packaging { jniLibs { useLegacyPackaging = true } }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.12'
+        buildPython project.property('buildPython')
+        extractPackages 'max_lite'
+        pip {
+            options '--find-links', "$made/hjul"
+            install '-r', "$made/krav.txt"
+        }
+    }
+    sourceSets { main { srcDirs = ['src/main/python', "$made/python"] } }
+}

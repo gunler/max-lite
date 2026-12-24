@@ -20,6 +20,10 @@ WRITE_TOKENS = 1_200
 EMBED_TIMEOUT_S = 60
 
 
+def _key() -> dict[str, str]:
+    return {"Authorization": f"Bearer {config.LLM_KEY}"} if config.LLM_KEY else {}
+
+
 class ModelError(Exception):
     """Something the user should read, in Swedish."""
 
@@ -45,7 +49,7 @@ async def stream(messages: list[dict[str, Any]], think: bool) -> AsyncIterator[P
     finished = False
     try:
         async with (
-            httpx.AsyncClient(timeout=timeout, trust_env=False) as client,
+            httpx.AsyncClient(timeout=timeout, trust_env=False, headers=_key()) as client,
             client.stream("POST", f"{config.LLM_URL}/v1/chat/completions", json=body) as res,
         ):
             if res.status_code == 503:
@@ -149,7 +153,7 @@ async def embed(texts: list[str]) -> list[list[float]]:
 
 async def _post(url: str, body: dict[str, Any], seconds: int) -> Any:
     try:
-        async with httpx.AsyncClient(timeout=seconds, trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=seconds, trust_env=False, headers=_key()) as client:
             res = await client.post(url, json=body)
             res.raise_for_status()
             return res.json()

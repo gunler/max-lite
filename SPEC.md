@@ -115,7 +115,20 @@ Stopp efter varje etapp för Pers OK.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
 
-7. **Android.** Allt körs på telefonen. Påbörjad 2026-12-23 på grenen `android`, där planen och mätningarna står.
+7. **Android.** Allt körs på telefonen, utan Jetson och utan nät (beslutat 2026-12-23). Främst för Galaxy S. Per har en S24+.
+   Delas upp så att minne och fart mäts på telefonen innan något läggs till:
+   - **7a. Chatt.** Byggd 2026-12-23 (`android/`, `scripts/paketera-android.ps1`): figuren, chatt, Tänk efter, minne, samtal och
+     bakgrundssvar. Samma backend och gränssnitt, med Python i appen (Chaquopy) och samma version av llama.cpp som på
+     Windows. Per har provat den på sin telefon, på processorn.
+     Grafikkretsen (0.8.2): Vulkan för Exynos och OpenCL för Snapdragon (`scripts/bygg-gpu-android.ps1`). Vid första starten
+     mäter appen processorn och grafikkretsen och behåller den snabbaste. Grafikkretsen måste svara rätt på en fråga först,
+     och kraschar den senare tar processorn över. Resultatet står under Samtal.
+     Uppmätt på Pers S24+ 2026-12-23: cirka 9,5 tokens/s med grafikkretsen och 8 med processorn. Jetson klarar 25.
+   - **7b. Bilder och dokument.** Bildtillägget, sökmodellen och PDF, om minnet räcker.
+   - **7c. Kod.** Kräver en sandlåda som håller på Android. Tills dess går kod att läsa och spara, men inte köra.
+
+   Modellen (4,1 GB) hämtas en gång från samma låsta adress som på Jetson. På en telefon når alla appar `127.0.0.1`, så där
+   kräver modellservern en nyckel som slumpas vid varje start. Samtal och minne är undantagna från Googles säkerhetskopia.
 
 8. **Webb.** Beslutat 2026-12-23, efter förebild av Odysseus. Bara idéerna: Odysseus är AGPL och MAX Lite är MIT,
    så ingen kod kopieras.

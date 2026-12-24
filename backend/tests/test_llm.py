@@ -16,7 +16,7 @@ def chunk(delta: dict, reason: str | None = None) -> str:
 
 @pytest.fixture
 def server(monkeypatch):
-    state = {"status": 200, "body": "", "asked": None}
+    state = {"status": 200, "body": "", "asked": None, "key": None}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -31,6 +31,7 @@ def server(monkeypatch):
             self._send("{}")
 
         def do_POST(self):
+            state["key"] = self.headers["authorization"]
             state["asked"] = json.loads(self.rfile.read(int(self.headers["content-length"])))
             self._send(state["body"])
 
@@ -107,3 +108,13 @@ def test_health(server, monkeypatch):
     assert asyncio.run(llm.health()) == "down"
     with pytest.raises(llm.ModelError, match="svarar inte"):
         run()
+
+
+def test_the_key_is_only_sent_when_there_is_one(server, monkeypatch):
+    server["body"] = json.dumps({"data": [{"index": 0, "embedding": [1.0]}]})
+    monkeypatch.setattr(config, "SEARCH_URL", config.LLM_URL)
+    asyncio.run(llm.embed(["hej"]))
+    assert server["key"] is None
+    monkeypatch.setattr(config, "LLM_KEY", "hemlig")
+    asyncio.run(llm.embed(["hej"]))
+    assert server["key"] == "Bearer hemlig"
