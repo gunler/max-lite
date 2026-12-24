@@ -113,6 +113,16 @@ LANGUAGES = {
     "engelska": ({"the", "and", "you", "is", "to", "for", "we", "of", "our"}, "Hi", "Best regards"),
 }
 
+#: The greeting, what is said, and the name.
+FRAME = re.compile(
+    r"((?:Hej|Hi)\b[^\n]*\n\n)?(.*?)(\n\n(?:Hälsningar|Best regards)(?:\n.*)?)?", re.DOTALL
+)
+REVISE = (
+    "Ett svar på ett mail, skrivet av användaren:\n\n<svar>\n{text}\n</svar>\n\n"
+    "Användaren vill ändra svaret: {change}\n\n"
+    "Gör bara den ändringen. Allt annat ska stå kvar, och lägg inte till något som användaren "
+    "inte sagt. Skriv hela det ändrade svaret och inget annat, utan hälsning och utan namn."
+)
 
 NAMED = re.compile(r"^\W*(etikett|behov|sammanfattning)\W*:\s*", re.IGNORECASE)
 
@@ -135,6 +145,13 @@ def list_all() -> list[db.Row]:
             "SELECT uid, name, address, subject, sent, seen, tag, need, summary, sorted, remind, "
             "done, answered, draft != '' AS drafted FROM mails ORDER BY sent DESC, uid DESC"
         ).fetchall()
+    return [_shown(row) for row in rows]
+
+
+def whole() -> list[db.Row]:
+    """All mails with their text, the newest first."""
+    with db.connect() as con:
+        rows = con.execute("SELECT * FROM mails ORDER BY sent DESC, uid DESC").fetchall()
     return [_shown(row) for row in rows]
 
 
@@ -453,6 +470,15 @@ async def draft(mail: db.Row, wish: str, name: str) -> str:
         hello = f"{hello} {first}"
     said = said[0].upper() + said[1 : MAX_ANSWER // 2]
     return f"{hello},\n\n{said}\n\n{bye}\n{name}".strip()
+
+
+async def revise(text: str, change: str) -> str:
+    """The draft again, changed as the user says. The greeting and the name are left alone."""
+    first, body, last = FRAME.fullmatch(text.strip()).groups(default="")
+    said = (await llm.write(REVISE.format(text=body, change=change))).strip().strip('"”')
+    if not said:
+        raise llm.ModelError("Modellen skrev inget svar. Försök igen.")
+    return f"{first}{said[: MAX_ANSWER // 2]}{last}"
 
 
 async def _ask(question: str) -> list[str]:

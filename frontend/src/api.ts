@@ -31,6 +31,8 @@ export interface Source {
   text: string;
   /** Only for a page on the web. */
   url?: string;
+  /** Only for a mail. `focus`: the next question is about it too. */
+  mail?: { uid: number; sent: number; kind: 'read' | 'ask' | 'draft' | 'list'; focus: boolean };
 }
 
 /** What came of code from an answer, run in the sandbox. */
@@ -128,7 +130,7 @@ export interface Device {
   current: boolean;
 }
 
-export type TurnState = 'queued' | 'searching' | 'browsing' | 'looking' | 'thinking' | 'writing';
+export type TurnState = 'queued' | 'searching' | 'mailing' | 'browsing' | 'looking' | 'thinking' | 'writing';
 
 export type TurnEvent =
   | { type: 'state'; value: TurnState; about?: string }
@@ -223,11 +225,12 @@ export const api = {
       pictures,
       document_id: document,
     }),
-  ask: (text: string, think: boolean, conversation: string | null, pictures: string[], document: string | null, web: boolean) =>
+  ask: (text: string, think: boolean, conversation: string | null, pictures: string[], document: string | null, web: boolean, mail: number | null) =>
     call<{ conversation: Conversation; message: Message; turn: string }>('/ask', 'POST', {
       text,
       think,
       web,
+      mail_uid: mail,
       conversation_id: conversation,
       pictures,
       document_id: document,

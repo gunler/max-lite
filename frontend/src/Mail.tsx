@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { api, words } from './api';
@@ -21,7 +21,22 @@ function when(sent: number): string {
 /** On this computer itself, or through https, nobody on the network can listen. */
 const isOpenNetwork = () => location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname);
 
-export function MailPanel({ open, mail, onClose }: { open: boolean; mail: ReturnType<typeof useMail>; onClose: () => void }) {
+type PanelProps = {
+  open: boolean;
+  /** The mail to begin with, or the whole inbox. */
+  first: number | null;
+  mail: ReturnType<typeof useMail>;
+  onTalk: (about: Talk) => void;
+  onClose: () => void;
+};
+
+/** The mail that the chat is about. */
+export interface Talk {
+  uid: number;
+  name: string;
+}
+
+export function MailPanel({ open, first, mail, onTalk, onClose }: PanelProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [reading, setReading] = useState<number | null>(null);
   const { load, inbox } = mail;
@@ -29,11 +44,12 @@ export function MailPanel({ open, mail, onClose }: { open: boolean; mail: Return
   useEffect(() => {
     const element = dialog.current;
     if (open && !element?.open) {
+      setReading(first);
       element?.showModal();
       void load();
     }
     if (!open && element?.open) element.close();
-  }, [open, load]);
+  }, [open, first, load]);
 
   return (
     <dialog
@@ -62,7 +78,7 @@ export function MailPanel({ open, mail, onClose }: { open: boolean; mail: Return
         {inbox && !inbox.account && <Connect mail={mail} />}
         {inbox?.account && reading === null && <List mail={mail} onRead={setReading} />}
         {inbox?.account && reading !== null && (
-          <Read key={reading} uid={reading} name={inbox.account.name} onChange={load} onDone={() => setReading(null)} />
+          <Read key={reading} uid={reading} name={inbox.account.name} onChange={load} onTalk={onTalk} onDone={() => setReading(null)} />
         )}
       </div>
     </dialog>
@@ -220,9 +236,9 @@ function Tags({ mail }: { mail: Mail }) {
   );
 }
 
-type ReadProps = { uid: number; name: string; onChange: () => Promise<unknown>; onDone: () => void };
+type ReadProps = { uid: number; name: string; onTalk: (about: Talk) => void; onChange: () => Promise<unknown>; onDone: () => void };
 
-function Read({ uid, name, onChange, onDone }: ReadProps) {
+function Read({ uid, name, onTalk, onChange, onDone }: ReadProps) {
   const [mail, setMail] = useState<WholeMail | null>(null);
   const [problem, setProblem] = useState('');
   const [answering, setAnswering] = useState(false);
@@ -282,6 +298,9 @@ function Read({ uid, name, onChange, onDone }: ReadProps) {
             Svara
           </button>
         )}
+        <button type="button" onClick={() => onTalk({ uid, name: mail.name || mail.address })}>
+          Prata om mailet
+        </button>
         <button type="button" onClick={() => void change({ done: !mail.done }, !mail.done)}>
           {mail.done ? 'Inte klart' : 'Klart'}
         </button>
@@ -302,10 +321,61 @@ function Read({ uid, name, onChange, onDone }: ReadProps) {
   );
 }
 
+type ChatAnswerProps = { uid: number; sent: number; onShown: () => void; onChange: () => void };
+
+/** The draft under an answer in the chat. What is shown is always the draft that is saved. */
+export function ChatAnswer({ uid, sent, onShown, onChange }: ChatAnswerProps) {
+  const [mail, setMail] = useState<WholeMail | null>(null);
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [found, inbox] = await Promise.all([api.mail(uid), api.inbox()]);
+      // Another account, or Gmail has numbered the mails again.
+      if (found.sent !== sent) return setProblem('Mailet finns inte kvar i inkorgen.');
+      setName(inbox.account?.name ?? '');
+      setMail(found);
+    } catch (error) {
+      setProblem(words(error));
+    }
+  }, [uid, sent]);
+  useEffect(() => void load(), [load]);
+  // It comes after the answer that it belongs to, so the page has to move once more.
+  useEffect(onShown, [mail === null]);
+
+  if (!mail) return problem ? <p className="muted">{problem}</p> : null;
+  if (!mail.draft) {
+    if (mail.answered === null) return <p className="muted">Utkastet är borttaget.</p>;
+    return (
+      <div className="gist">
+        <small className="muted">
+          Skickat till {mail.answer_to} {SHORT.format(new Date(mail.answered * 1000))}
+        </small>
+        <p className="text">{mail.answer}</p>
+      </div>
+    );
+  }
+  return (
+    <Answer
+      mail={mail}
+      name={name}
+      inChat
+      onDraft={onChange}
+      onSent={() => {
+        void load();
+        onChange();
+      }}
+    />
+  );
+}
+
 const SAVE_MS = 800;
 
+type AnswerProps = { mail: WholeMail; name: string; inChat?: boolean; onSent: () => void; onDraft: () => void };
+
 /** The model writes a draft here, and only the button at the bottom sends it. */
-function Answer({ mail, name: known, onSent, onDraft }: { mail: WholeMail; name: string; onSent: () => void; onDraft: () => void }) {
+function Answer({ mail, name: known, inChat = false, onSent, onDraft }: AnswerProps) {
   const [wish, setWish] = useState('');
   const [name, setName] = useState(known);
   const [text, setText] = useState(mail.draft);
@@ -358,17 +428,24 @@ function Answer({ mail, name: known, onSent, onDraft }: { mail: WholeMail; name:
 
   return (
     <section className="answer" aria-label="Svar">
-      <label className="field">
-        Vad vill du svara?
-        <input value={wish} onChange={(event) => setWish(event.target.value)} maxLength={1000} placeholder="Till exempel: ja, men först efter klockan 15" />
-      </label>
-      <label className="field">
-        Ditt namn, syns för mottagaren
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} autoComplete="name" />
-      </label>
-      <button type="button" disabled={busy !== '' || !wish.trim()} onClick={() => void draft()}>
-        {busy === 'draft' ? 'Skriver …' : text ? 'Skriv om utkastet' : 'Skriv ett utkast'}
-      </button>
+      {inChat && <small className="muted">Svar på: {mail.subject || '(inget ämne)'}</small>}
+      {!inChat && (
+        <label className="field">
+          Vad vill du svara?
+          <input value={wish} onChange={(event) => setWish(event.target.value)} maxLength={1000} placeholder="Till exempel: ja, men först efter klockan 15" />
+        </label>
+      )}
+      {!(inChat && known) && (
+        <label className="field">
+          Ditt namn, syns för mottagaren
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} autoComplete="name" />
+        </label>
+      )}
+      {!inChat && (
+        <button type="button" disabled={busy !== '' || !wish.trim()} onClick={() => void draft()}>
+          {busy === 'draft' ? 'Skriver …' : text ? 'Skriv om utkastet' : 'Skriv ett utkast'}
+        </button>
+      )}
       <label className="field">
         Svaret
         <textarea value={text} onChange={(event) => setText(event.target.value)} rows={9} maxLength={10000} disabled={busy !== ''} />

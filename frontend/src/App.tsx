@@ -8,7 +8,8 @@ import { Jobs } from './Jobs';
 import { Mascot } from './figure/Mascot';
 import { Library } from './Library';
 import { DEFAULT_PROFILE } from './look';
-import { MailPanel } from './Mail';
+import { ChatAnswer, MailPanel } from './Mail';
+import type { Talk } from './Mail';
 import { Markdown } from './Markdown';
 import { MOODS, moodFor } from './mood';
 import type { ModelState } from './mood';
@@ -107,6 +108,11 @@ function Home({
   const [pictures, setPictures] = useState<string[]>([]);
   /** All questions are about this one, until it is taken away. */
   const [chosen, setChosen] = useState<string | null>(null);
+  /** The same for a mail. Set by the user, or by an answer about one. */
+  const [talk, setTalk] = useState<Talk | null>(null);
+  const [firstMail, setFirstMail] = useState<number | null>(null);
+  /** Raised when the panel closes, since a draft may have been changed there. */
+  const [mailVisits, setMailVisits] = useState(0);
   const [uploads, setUploads] = useState(0);
   const [fileProblem, setFileProblem] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -118,12 +124,38 @@ function Home({
   const mood = moodFor({ model, turn: chat.live?.state ?? null, after: chat.after, typing: text.trim() !== '', running: chat.running !== null, working: work.current !== null, told: work.told, reading: shelf.reading !== null });
   const empty = chat.messages.length === 0 && !chat.live && chat.conversation === null;
 
+  // The answer decides: the user may have named another mail.
+  const latest = [...chat.messages].reverse().find((m) => m.role === 'assistant');
+  const read = latest?.sources.find((s) => s.mail?.focus);
+  useEffect(() => {
+    if (!read?.mail) return;
+    setTalk({ uid: read.mail.uid, name: read.name });
+    setChosen(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latest?.id]);
+  /** Only the last answer about a mail has the draft. */
+  const drafts = new Map(chat.messages.flatMap((m) => m.sources.filter((s) => s.mail?.kind === 'draft').map((s) => [s.mail!.uid, m.id])));
+
+  function choose(document: string | null) {
+    setChosen(document);
+    setTalk(null);
+  }
+
+  function stayAtEnd() {
+    if (atEnd.current && log.current) log.current.scrollTop = log.current.scrollHeight;
+  }
+
+  function openMail(uid: number | null) {
+    setFirstMail(uid);
+    setInbox(true);
+  }
+
   async function send() {
     if (!ready || chat.sending) return;
     const written = text.trim();
     const question = written || (pictures.length > 1 ? 'Vad ser du på bilderna?' : 'Vad ser du på bilden?');
     setFileProblem('');
-    if (!(await chat.send(question, think, pictures, about?.id ?? null, web && !about))) return;
+    if (!(await chat.send(question, think, pictures, about?.id ?? null, web && !about && !talk, about ? null : (talk?.uid ?? null)))) return;
     setText((now) => (now.trim() === written ? '' : now));
     setPictures((now) => now.filter((id) => !pictures.includes(id)));
   }
@@ -177,7 +209,7 @@ function Home({
         } else {
           const added = await api.addDocument(file);
           await shelf.load();
-          setChosen(added.id);
+          choose(added.id);
         }
       } catch (error) {
         setFileProblem(words(error));
@@ -190,7 +222,7 @@ function Home({
   function startNew() {
     chat.startNew();
     setPictures([]);
-    setChosen(null);
+    choose(null);
     setFileProblem('');
   }
 
@@ -235,7 +267,7 @@ function Home({
           <button type="button" onClick={() => setLibrary(true)}>
             Dokument
           </button>
-          <button type="button" onClick={() => setInbox(true)} aria-label={mail.waiting ? `Mail, ${mail.waiting} väntar på dig` : 'Mail'}>
+          <button type="button" onClick={() => openMail(null)} aria-label={mail.waiting ? `Mail, ${mail.waiting} väntar på dig` : 'Mail'}>
             Mail{mail.waiting > 0 && <span className="count">{mail.waiting}</span>}
           </button>
           <button type="button" disabled={!known} onClick={() => setSettings(true)}>
@@ -261,7 +293,7 @@ function Home({
           work={work}
           onOpen={(done) => {
             setPictures([]);
-            setChosen(done.document_id);
+            choose(done.document_id);
             void chat.open(done.conversation_id);
           }}
         />
@@ -302,7 +334,18 @@ function Home({
                   }
                 />
               )}
-              {message.sources.length > 0 && <Sources sources={message.sources} />}
+              {message.sources.map(
+                ({ mail: one, name, heading }) =>
+                  one &&
+                  (one.kind === 'draft' && drafts.get(one.uid) === message.id ? (
+                    <ChatAnswer key={`${one.uid}-${mailVisits}`} uid={one.uid} sent={one.sent} onShown={stayAtEnd} onChange={() => void mail.load()} />
+                  ) : (
+                    <button key={one.uid} type="button" className="link" onClick={() => openMail(one.uid || null)}>
+                      {one.kind === 'list' ? 'Öppna inkorgen' : `Mail från ${name}: ${heading || '(inget ämne)'}`}
+                    </button>
+                  )),
+              )}
+              {message.sources.some((s) => !s.mail) && <Sources sources={message.sources} />}
               {message.remembered.map((memory) => (
                 <p key={memory.id} className="remembered">
                   <small>
@@ -340,9 +383,11 @@ function Home({
           pictures={pictures}
           uploading={uploads > 0}
           document={about}
+          mail={about ? null : (talk?.name ?? null)}
           onFiles={(files) => void addFiles(files)}
           onRemovePicture={(id) => setPictures((now) => now.filter((one) => one !== id))}
           onRemoveDocument={() => setChosen(null)}
+          onRemoveMail={() => setTalk(null)}
           onText={setText}
           onThink={setThink}
           onWeb={setWeb}
@@ -364,13 +409,26 @@ function Home({
         onClose={() => setDrawer(false)}
         onOpen={(id) => {
           setPictures([]);
-          setChosen(null);
+          choose(null);
           void chat.open(id);
         }}
         onNew={startNew}
       />
-      <Library open={library} shelf={shelf} onChoose={setChosen} onSummarize={(id) => void work.summarize(id)} onClose={() => setLibrary(false)} />
-      <MailPanel open={inbox} mail={mail} onClose={() => setInbox(false)} />
+      <Library open={library} shelf={shelf} onChoose={choose} onSummarize={(id) => void work.summarize(id)} onClose={() => setLibrary(false)} />
+      <MailPanel
+        open={inbox}
+        first={firstMail}
+        mail={mail}
+        onTalk={(about) => {
+          choose(null);
+          setTalk(about);
+          setInbox(false);
+        }}
+        onClose={() => {
+          setInbox(false);
+          setMailVisits((n) => n + 1);
+        }}
+      />
       <Settings
         open={settings}
         profile={profile}

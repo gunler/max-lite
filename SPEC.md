@@ -142,6 +142,14 @@ Stopp efter varje etapp för Pers OK.
      Modellen får bara Pers egna ord, inte mailet: fick den se mailet hittade E2B på löften, som att moms ingår i priset.
      Därför måste Per säga vad svaret är. Provad med E2B på Jetson. Ett riktigt svar genom Gmail återstår.
 
+   - **9c. Mail i chatten.** Per bad om den 2026-12-24 (`mailchat.py`). Per frågar om inkorgen eller ett mail i chatten, eller trycker
+     på Prata om mailet. Appen väljer mailen efter namn och ord, inte modellen. Mailet står vid rutan tills Per tar bort det.
+     "Svara att …" ger ett utkast i chatten som Per kan ändra, även med "gör det kortare", och skickar med knappen under.
+     Saknas svaret frågar appen. Modellen läser mailet när Per frågar om det, men inte när den skriver utkastet.
+     Listan över inkorgen skriver appen själv: E2B tappade hälften av mailen. Efter mail om lösenord och konton varnar appen, för
+     E2B förde vidare ett bluffmails uppmaning som sitt eget råd. Provad med E2B på Jetson 2026-12-24, 0,5–4 s per svar.
+     Mailens text sparas inte i samtalet, länkar i mail visas inte för modellen, och inget ur ett mail blir sökord för Webb.
+
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.
 - Första ordet kommer inom 5 s i ett pågående samtal.

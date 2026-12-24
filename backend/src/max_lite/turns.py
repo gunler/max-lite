@@ -12,7 +12,19 @@ from collections.abc import AsyncIterator
 from datetime import date
 from typing import Any
 
-from max_lite import db, library, llm, memory, pictures, profile, prompt, sources, web
+from max_lite import (
+    db,
+    library,
+    llm,
+    mail,
+    mailchat,
+    memory,
+    pictures,
+    profile,
+    prompt,
+    sources,
+    web,
+)
 from max_lite.model import Model
 
 logger = logging.getLogger(__name__)
@@ -29,7 +41,7 @@ class Busy(Exception):
 class Turn:
     def __init__(
         self, conversation_id: str, question: db.Row, think: bool,
-        document_id: str | None = None, on_web: bool = False,
+        document_id: str | None = None, on_web: bool = False, mail_uid: int | None = None,
     ) -> None:  # fmt: skip
         self.id = uuid.uuid4().hex
         self.conversation_id = conversation_id
@@ -37,7 +49,9 @@ class Turn:
         self.think = think
         self.document_id = document_id
         self.on_web = on_web
+        self.mail_uid = mail_uid
         self.passages: list[db.Row] = []
+        self.found: mailchat.Found | None = None
         self.events: list[Event] = []
         self.finished = False
         self.task: asyncio.Task[None] | None = None
@@ -80,7 +94,7 @@ class Turns:
     def start(
         self, conversation_id: str, question: str, think: bool,
         picture_ids: list[str] = (), document_id: str | None = None,
-        on_web: bool = False,
+        on_web: bool = False, mail_uid: int | None = None,
     ) -> tuple[Turn, db.Row]:  # fmt: skip
         if self.active_in(conversation_id):
             raise Busy
@@ -88,7 +102,7 @@ class Turns:
         if picture_ids:
             pictures.attach(picture_ids, message["id"])
             message["pictures"] = list(picture_ids)
-        turn = Turn(conversation_id, message, think, document_id, on_web)
+        turn = Turn(conversation_id, message, think, document_id, on_web, mail_uid)
         done = [t.id for t in self._all.values() if t.finished]
         for old in done[:-KEEP_FINISHED]:
             del self._all[old]
@@ -121,14 +135,26 @@ class Turns:
                     turn.emit({"type": "text", "value": said})
                     self._end(turn, said, state)
                     return
+                messages = db.list_messages(turn.conversation_id)
+                if not (turn.on_web or turn.document_id or turn.question["pictures"]):
+                    turn.found = mailchat.about(messages, turn.mail_uid)
+                if turn.found and (turn.found.said or turn.found.wish):
+                    # What to answer someone else is nothing to remember.
+                    said = turn.found.said or await self._draft(turn, turn.found)
+                    turn.emit({"type": "text", "value": said})
+                    self._end(turn, said, state)
+                    return
                 # Before the answer, so the model reads what is really saved.
                 saved, not_saved = await memory.find(question, turn.question["id"])
                 if saved:
                     turn.emit({"type": "remembered", "id": saved["id"], "text": saved["text"]})
-                messages = db.list_messages(turn.conversation_id)
-                if turn.on_web:
+                last = ""
+                if turn.found:
+                    turn.emit({"type": "state", "value": "mailing"})
+                    last = mailchat.ask(question, turn.found, date.today())
+                elif turn.on_web:
                     turn.emit({"type": "state", "value": "browsing"})
-                    query = await web.words_for(messages, date.today())
+                    query = await web.words_for(mailchat.without(messages), date.today())
                     # The user sees what is sent out of the house.
                     turn.emit({"type": "state", "value": "browsing", "about": query})
                     turn.passages = await web.search(query, question)
@@ -153,6 +179,8 @@ class Turns:
                     memory.list_all(),
                     turn.passages,
                     turn.document_id is not None,
+                    mail.account() is not None,
+                    last,
                 )
                 async for piece in llm.stream(messages, turn.think):
                     if piece.kind == "text":
@@ -162,6 +190,9 @@ class Turns:
                         turn.emit({"type": "text", "value": piece.text})
                     elif piece.kind == "cut":
                         state = "cut"
+                if said.strip() and turn.found and turn.found.warning:
+                    said += f"\n\n{turn.found.warning}"
+                    turn.emit({"type": "text", "value": f"\n\n{turn.found.warning}"})
                 if said.strip() and not_saved:
                     # Whatever the model said about it.
                     said += f"\n\n{not_saved}"
@@ -170,12 +201,25 @@ class Turns:
                 state, problem = "error", "Modellen svarade med ingenting. Försök igen."
         except asyncio.CancelledError:
             state = "stopped"
-        except (llm.ModelError, web.Unreachable) as err:
+        except (llm.ModelError, web.Unreachable, mail.Problem) as err:
             state, problem = "error", str(err)
         except Exception:
             logger.exception("turn failed")
             state, problem = "error", "Något gick fel i MAX Lite. Se loggen."
         self._end(turn, said, state, problem)
+
+    async def _draft(self, turn: Turn, found: mailchat.Found) -> str:
+        """Writes a draft to the mail. Only the button in the app sends it."""
+        turn.emit({"type": "state", "value": "writing"})
+        [one], name = found.mails, (mail.account() or {}).get("name", "")
+        if found.revise:
+            text = await mail.revise(one["draft"], found.wish)
+        else:
+            text = await mail.draft(one, found.wish, name)
+        if not mail.change(one["uid"], {"draft": text}):
+            raise mail.Problem("Mailet finns inte kvar i inkorgen.")
+        who = one["name"] or one["address"]
+        return f"Här är ett utkast till {who}. Ändra det om du vill, och skicka med knappen under."
 
     def _end(self, turn: Turn, said: str, state: str, problem: str = "") -> None:
         message = None
@@ -186,7 +230,9 @@ class Turns:
                     "assistant",
                     said,
                     state,
-                    sources.of(said, turn.passages, turn.question["content"]),
+                    turn.found.refs()
+                    if turn.found
+                    else sources.of(said, turn.passages, turn.question["content"]),
                 )
             except Exception:  # the turn must end, or the page waits for ever
                 logger.exception("could not save the answer")

@@ -123,6 +123,8 @@ class AskBody(BaseModel):
     conversation_id: str | None = None
     pictures: list[str] = Field(default=[], max_length=config.MAX_PICTURES)
     document_id: str | None = None
+    #: The mail that the question is about, when one is shown at the box.
+    mail_uid: int | None = None
     #: Search the web first. The only thing that sends anything out of the house.
     web: bool = False
     #: Later, after some thinking, while the chat goes on. With `web` it is a report.
@@ -498,7 +500,7 @@ async def ask(body: AskBody) -> db.Row:
     row = row or db.create_conversation(title_for(text))
     try:
         turn, message = turns.start(
-            row["id"], text, body.think, body.pictures, body.document_id, body.web
+            row["id"], text, body.think, body.pictures, body.document_id, body.web, body.mail_uid
         )
     except Busy:
         raise HTTPException(409, "Vänta tills svaret är klart.") from None
