@@ -316,6 +316,13 @@ async def _towards(question: str) -> list[float]:
     return [a - b for a, b in zip(_unit(vector), _everyday, strict=True)]
 
 
+async def likeness(question: str, passages: list[tuple[str, str, str]]) -> list[float]:
+    """How near the question each (name, heading, text) is, for passages from elsewhere."""
+    towards = await _towards(question)
+    titled = [(" – ".join(filter(None, (name, head))), text) for name, head, text in passages]
+    return [math.sumprod(towards, array("f", v)) for v in await _embed("", titled)]
+
+
 def _as_query(text: str) -> str:
     return f"task: search result | query: {text}"
 

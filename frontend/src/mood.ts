@@ -9,6 +9,7 @@ export type Mood =
   | 'listening'
   | 'reading'
   | 'searching'
+  | 'browsing'
   | 'looking'
   | 'queued'
   | 'thinking'
@@ -26,6 +27,7 @@ export const MOODS: Record<Mood, { face: FaceName; says: string }> = {
   listening: { face: 'waving', says: 'Lyssnar' },
   reading: { face: 'working', says: 'Läser' },
   searching: { face: 'thinking', says: 'Letar i dokumenten' },
+  browsing: { face: 'thinking', says: 'Söker på webben' },
   looking: { face: 'thinking', says: 'Tittar på bilden' },
   queued: { face: 'waiting', says: 'Väntar på sin tur' },
   thinking: { face: 'thinking', says: 'Tänker' },
@@ -68,6 +70,10 @@ export function jobWords(job: Job): string {
   if (job.state === 'waiting') return 'Väntar på sin tur';
   if (job.state === 'done') return 'Klart';
   if (job.state === 'error') return job.problem;
+  if (job.kind === 'research') {
+    if (!job.total) return 'Planerar sökningen';
+    return job.done + 1 < job.total ? `Söker och läser, del ${job.done} av ${job.total - 2}` : 'Skriver rapporten';
+  }
   if (!job.total) return 'Tänker';
   // The last step puts the parts together.
   return job.done + 1 < job.total ? `Läser del ${job.done + 1} av ${job.total - 1}` : 'Skriver sammanfattningen';

@@ -33,6 +33,11 @@ test('a job tells how far it is', () => {
   expect(jobWords({ ...job, state: 'running', done: 3, total: 4 })).toBe('Skriver sammanfattningen');
   expect(jobWords({ ...job, state: 'running', done: 0, total: 1 })).toBe('Skriver sammanfattningen');
   expect(jobWords({ ...job, state: 'running', done: 0, total: 0 })).toBe('Tänker');
+  const deep = { ...job, kind: 'research', state: 'running' } as const;
+  expect(jobWords({ ...deep, done: 0, total: 0 })).toBe('Planerar sökningen');
+  expect(jobWords({ ...deep, done: 1, total: 8 })).toBe('Söker och läser, del 1 av 6');
+  expect(jobWords({ ...deep, done: 6, total: 8 })).toBe('Söker och läser, del 6 av 6');
+  expect(jobWords({ ...deep, done: 7, total: 8 })).toBe('Skriver rapporten');
   expect(jobWords({ ...job, state: 'error', done: 0, total: 0 })).toBe('Oj');
 });
 

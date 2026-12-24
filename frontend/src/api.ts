@@ -29,6 +29,8 @@ export interface Source {
   page: number | null;
   heading: string;
   text: string;
+  /** Only for a page on the web. */
+  url?: string;
 }
 
 /** What came of code from an answer, run in the sandbox. */
@@ -68,9 +70,48 @@ export interface ConversationDetail extends Conversation {
 }
 
 /** Long work in the background. Its result is an answer in the conversation. */
+export interface Mail {
+  uid: number;
+  name: string;
+  address: string;
+  subject: string;
+  /** Seconds since 1970. */
+  sent: number;
+  seen: boolean;
+  /** Until then the summary, the tag and the need are empty. */
+  sorted: boolean;
+  summary: string;
+  tag: string;
+  need: '' | 'svara' | 'göra' | 'läsa';
+  /** The user is through with it. */
+  done: boolean;
+  /** Seconds since 1970. */
+  remind: number | null;
+  answered: number | null;
+  /** There is a draft that has not been sent. */
+  drafted: boolean;
+}
+
+export interface WholeMail extends Mail {
+  text: string;
+  attachments: string[];
+  /** Where an answer goes. Not always the sender. */
+  answer_to: string;
+  draft: string;
+  /** The last answer sent. */
+  answer: string;
+}
+
+export interface Inbox {
+  account: { address: string; name: string; checked: number | null; problem: string } | null;
+  mails: Mail[];
+  /** How many that are not sorted yet. */
+  left: number;
+}
+
 export interface Job {
   id: string;
-  kind: 'summary' | 'question';
+  kind: 'summary' | 'question' | 'research';
   title: string;
   state: 'waiting' | 'running' | 'done' | 'error';
   problem: string;
@@ -87,10 +128,10 @@ export interface Device {
   current: boolean;
 }
 
-export type TurnState = 'queued' | 'searching' | 'looking' | 'thinking' | 'writing';
+export type TurnState = 'queued' | 'searching' | 'browsing' | 'looking' | 'thinking' | 'writing';
 
 export type TurnEvent =
-  | { type: 'state'; value: TurnState }
+  | { type: 'state'; value: TurnState; about?: string }
   | { type: 'text'; value: string }
   | ({ type: 'remembered' } & Memory)
   | { type: 'end'; state: Message['state']; message: Message | null; problem: string };
@@ -163,19 +204,30 @@ export const api = {
   summarize: (document: string) => call<Job>(`/documents/${document}/summary`, 'POST'),
   retryJob: (id: string) => call<Job>(`/jobs/${id}/retry`, 'POST'),
   removeJob: (id: string) => call(`/jobs/${id}`, 'DELETE'),
-  /** The same as ask, but the answer comes later. */
-  askLater: (text: string, conversation: string | null, pictures: string[], document: string | null) =>
+  inbox: () => call<Inbox>('/mail'),
+  mail: (uid: number) => call<WholeMail>(`/mail/${uid}`),
+  connectMail: (address: string, password: string) => call('/mail/account', 'PUT', { address, password }),
+  disconnectMail: () => call('/mail/account', 'DELETE'),
+  checkMail: () => call('/mail/check', 'POST'),
+  changeMail: (uid: number, change: { done?: boolean; remind?: number | null; draft?: string }) => call(`/mail/${uid}`, 'PATCH', change),
+  draftAnswer: (uid: number, wish: string, name: string) => call<{ text: string }>(`/mail/${uid}/draft`, 'POST', { wish, name }),
+  /** The only call that sends a mail. */
+  sendAnswer: (uid: number, to: string, name: string, text: string) => call(`/mail/${uid}/send`, 'POST', { to, name, text }),
+  /** The same as ask, but the answer comes later. With `web` it is a report from many searches. */
+  askLater: (text: string, conversation: string | null, pictures: string[], document: string | null, web: boolean) =>
     call<{ conversation: Conversation; message: Message; job: Job }>('/ask', 'POST', {
       text,
       background: true,
+      web,
       conversation_id: conversation,
       pictures,
       document_id: document,
     }),
-  ask: (text: string, think: boolean, conversation: string | null, pictures: string[], document: string | null) =>
+  ask: (text: string, think: boolean, conversation: string | null, pictures: string[], document: string | null, web: boolean) =>
     call<{ conversation: Conversation; message: Message; turn: string }>('/ask', 'POST', {
       text,
       think,
+      web,
       conversation_id: conversation,
       pictures,
       document_id: document,

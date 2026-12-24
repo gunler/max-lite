@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from max_lite import app as app_module
-from max_lite import config, db, library, llm, pairing, vault
+from max_lite import config, db, library, llm, mail, pairing, vault
 from max_lite.jobs import Jobs
 from max_lite.turns import Turns
 
@@ -20,6 +20,7 @@ def fresh(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "turns", turns)
     monkeypatch.setattr(app_module, "shelf", library.Library(turns.model))
     monkeypatch.setattr(app_module, "work", Jobs(turns.model))
+    monkeypatch.setattr(app_module, "mailbox", mail.Mailbox(turns.model))
     pairing._failures.clear()
     db.init()
 

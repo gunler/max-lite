@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator
 from datetime import date
 from typing import Any
 
-from max_lite import db, library, llm, memory, pictures, profile, prompt, sources
+from max_lite import db, library, llm, memory, pictures, profile, prompt, sources, web
 from max_lite.model import Model
 
 logger = logging.getLogger(__name__)
@@ -28,13 +28,15 @@ class Busy(Exception):
 
 class Turn:
     def __init__(
-        self, conversation_id: str, question: db.Row, think: bool, document_id: str | None = None
-    ) -> None:
+        self, conversation_id: str, question: db.Row, think: bool,
+        document_id: str | None = None, on_web: bool = False,
+    ) -> None:  # fmt: skip
         self.id = uuid.uuid4().hex
         self.conversation_id = conversation_id
         self.question = question
         self.think = think
         self.document_id = document_id
+        self.on_web = on_web
         self.passages: list[db.Row] = []
         self.events: list[Event] = []
         self.finished = False
@@ -78,6 +80,7 @@ class Turns:
     def start(
         self, conversation_id: str, question: str, think: bool,
         picture_ids: list[str] = (), document_id: str | None = None,
+        on_web: bool = False,
     ) -> tuple[Turn, db.Row]:  # fmt: skip
         if self.active_in(conversation_id):
             raise Busy
@@ -85,7 +88,7 @@ class Turns:
         if picture_ids:
             pictures.attach(picture_ids, message["id"])
             message["pictures"] = list(picture_ids)
-        turn = Turn(conversation_id, message, think, document_id)
+        turn = Turn(conversation_id, message, think, document_id, on_web)
         done = [t.id for t in self._all.values() if t.finished]
         for old in done[:-KEEP_FINISHED]:
             del self._all[old]
@@ -123,8 +126,21 @@ class Turns:
                 if saved:
                     turn.emit({"type": "remembered", "id": saved["id"], "text": saved["text"]})
                 messages = db.list_messages(turn.conversation_id)
+                if turn.on_web:
+                    turn.emit({"type": "state", "value": "browsing"})
+                    query = await web.words_for(messages, date.today())
+                    # The user sees what is sent out of the house.
+                    turn.emit({"type": "state", "value": "browsing", "about": query})
+                    turn.passages = await web.search(query, question)
+                    if not turn.passages:
+                        # Without anything to read, the model makes something up.
+                        said = f"Jag sökte på webben efter ”{query}” men hittade inget."
+                        turn.emit({"type": "text", "value": said})
+                        self._end(turn, said, state)
+                        return
+                    turn.emit({"type": "state", "value": "thinking"})
                 # A picture is what the question is about, unless a document was chosen.
-                if turn.document_id or (library.any_ready() and not turn.question["pictures"]):
+                elif turn.document_id or (library.any_ready() and not turn.question["pictures"]):
                     turn.emit({"type": "state", "value": "searching"})
                     turn.passages = await library.search(library.query(messages), turn.document_id)
                     turn.emit({"type": "state", "value": "thinking"})
@@ -154,7 +170,7 @@ class Turns:
                 state, problem = "error", "Modellen svarade med ingenting. Försök igen."
         except asyncio.CancelledError:
             state = "stopped"
-        except llm.ModelError as err:
+        except (llm.ModelError, web.Unreachable) as err:
             state, problem = "error", str(err)
         except Exception:
             logger.exception("turn failed")

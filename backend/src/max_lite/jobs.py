@@ -2,7 +2,7 @@
 
 A job belongs to a conversation, and its result is an answer there. The row in the table
 is only for following it, and is gone when the user has seen the result. Jobs go on
-after a restart, and a summary keeps the parts it has already read.
+after a restart, and keep the parts that are already read.
 """
 
 import asyncio
@@ -14,7 +14,19 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from functools import partial
 
-from max_lite import config, db, library, llm, memory, pictures, profile, prompt, sources
+from max_lite import (
+    config,
+    db,
+    library,
+    llm,
+    memory,
+    pictures,
+    profile,
+    prompt,
+    research,
+    sources,
+    web,
+)
 from max_lite.model import Model
 
 logger = logging.getLogger(__name__)
@@ -191,15 +203,16 @@ class Jobs:
         _update(job["id"], state="running", problem="")
         try:
             if job["kind"] == "summary":
-                said, state, passages = await self._summary(job), "ok", []
+                said, state, found = await self._summary(job), "ok", []
+            elif job["kind"] == "research":
+                said, state, found = await self._research(job)
             else:
-                said, state, passages = await self._answer(job)
+                said, state, found = await self._answer(job)
             if not said.strip():
                 raise Broken("Modellen svarade med ingenting.")
-            found = sources.of(said, passages, job["title"]) if passages else []
             db.add_message(job["conversation_id"], "assistant", said, state, found)
             _update(job["id"], state="done", notes="[]")
-        except (Broken, llm.ModelError) as err:
+        except (Broken, llm.ModelError, web.Unreachable) as err:
             _update(job["id"], state="error", problem=str(err))
         except Exception:
             logger.exception("a job failed")
@@ -231,7 +244,23 @@ class Jobs:
                     state = "cut"
             return said, state
 
-        return *await self._step(think), passages
+        said, state = await self._step(think)
+        return said, state, sources.of(said, passages, job["title"]) if passages else []
+
+    async def _research(self, job: db.Row) -> tuple[str, str, list[db.Row]]:
+        def save(state: research.State) -> None:
+            _update(
+                job["id"],
+                done=1 + len(state["parts"]),
+                # The plan before, and the report after.
+                total=len(state["plan"]) + (0 if state["more"] else research.MORE) + 2,
+                notes=json.dumps(state, ensure_ascii=False),
+            )
+
+        found = json.loads(job["notes"]) or {}
+        messages = db.list_messages(job["conversation_id"])
+        said, read = await research.run(messages, found, self._step, save)
+        return said, "ok", read
 
     async def _summary(self, job: db.Row) -> str:
         with db.connect() as con:

@@ -113,8 +113,11 @@ article.user p { white-space: pre-wrap; }
 
 @media (max-width: 479px) {
   .top .label, .composer .hint { display: none; }
-  .composer .composer-row { gap: 6px; }
-  .top button { padding: 0 12px; }
+  .composer .composer-row { flex-wrap: wrap; gap: 6px; }
+  .composer .suggest { order: -1; flex-basis: 100%; text-align: center; }
+  .top { padding: 10px 8px; }
+  .top .row { gap: 5px; }
+  .top button { padding: 0 9px; font-size: 0.92rem; }
 }
 
 @media (min-width: 960px) {
@@ -198,6 +201,30 @@ th, td { padding: 6px 10px; border: 1px solid var(--border); text-align: left; }
 .devices summary { min-height: 40px; cursor: pointer; }
 .new-code strong { display: block; font: 700 1.7rem ui-monospace, Consolas, monospace; letter-spacing: 0.1em; }
 .version { font-size: 0.8rem; }
+
+.mail { width: min(520px, 100vw); }
+.mail h3 { margin: 8px 0 4px; font-size: 1rem; }
+.mail details summary { min-height: 40px; cursor: pointer; }
+.connect { display: grid; gap: 14px; }
+.connect p { margin: 0; }
+.mail .list .open { min-width: 0; padding: 8px; }
+.mail .list .open .from { display: flex; justify-content: space-between; gap: 8px; }
+.mail .list .open .from small { flex: none; }
+.mail .list .open .summary { color: var(--muted); font-size: 0.9rem; white-space: normal; }
+.mail .unread .from, .mail .unread .subject { font-weight: 700; }
+.mail .tags, .mail .list .open .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tags b, .tags i { padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.78rem; font-style: normal; }
+.tags b { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.letter { overflow-wrap: anywhere; }
+.letter h2 { margin: 0; font-size: 1.15rem; }
+.letter .gist { padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
+.letter .text { white-space: pre-wrap; }
+.actions { flex-wrap: wrap; align-items: end; }
+.answer { display: grid; gap: 12px; margin-top: 16px; }
+.answer p { margin: 0; }
+.answer textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--sunken); color: var(--fg); font-size: 1rem; resize: vertical; }
+.remind { margin-top: 12px; }
+.count { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; }
 
 /* ---------- The figure, from MAX Stabsassistent ---------- */
 

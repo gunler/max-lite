@@ -88,7 +88,7 @@ CREATE INDEX IF NOT EXISTS runs_by_message ON runs(message_id);
 -- Long work in the background. See jobs.py.
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
-    -- summary or question
+    -- summary, question or research
     kind TEXT NOT NULL,
     title TEXT NOT NULL,
     -- waiting, running, done or error
@@ -121,6 +121,37 @@ CREATE TABLE IF NOT EXISTS pairing_code (
     only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
     code_hash TEXT NOT NULL,
     expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mail_account (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    address TEXT NOT NULL,
+    validity INTEGER NOT NULL DEFAULT 0,  -- the uids are only good as long as this is the same
+    checked REAL,
+    problem TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL DEFAULT ''  -- what the user signs with
+);
+CREATE TABLE IF NOT EXISTS mails (
+    uid INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    sent REAL NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0,
+    bulk INTEGER NOT NULL,
+    attachments TEXT NOT NULL,  -- JSON: the names
+    text TEXT NOT NULL,
+    sorted INTEGER NOT NULL DEFAULT 0,
+    summary TEXT NOT NULL DEFAULT '',
+    tag TEXT NOT NULL DEFAULT '',
+    need TEXT NOT NULL DEFAULT '',  -- svara, göra, läsa
+    message_id TEXT NOT NULL,
+    refs TEXT NOT NULL,
+    answer_to TEXT NOT NULL,  -- where an answer goes, not always the sender
+    draft TEXT NOT NULL DEFAULT '',
+    answer TEXT NOT NULL DEFAULT '',  -- the last one sent
+    answered REAL,
+    remind REAL,
+    done INTEGER NOT NULL DEFAULT 0
 );
 """
 
@@ -160,7 +191,13 @@ def init() -> None:
     config.DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
     with connect() as con:
         con.execute(f"PRAGMA journal_mode = {config.JOURNAL}")
+        columns = {row["name"] for row in con.execute("PRAGMA table_info(mails)")}
+        if columns and "message_id" not in columns:  # before 0.10.0: they are fetched again
+            con.execute("DROP TABLE mails")
         con.executescript(SCHEMA)
+        columns = {row["name"] for row in con.execute("PRAGMA table_info(mail_account)")}
+        if "name" not in columns:
+            con.execute("ALTER TABLE mail_account ADD COLUMN name TEXT NOT NULL DEFAULT ''")
         columns = {row["name"] for row in con.execute("PRAGMA table_info(documents)")}
         if "search_model" not in columns:  # before 0.3.2
             con.execute("ALTER TABLE documents ADD COLUMN search_model TEXT NOT NULL DEFAULT ''")

@@ -1,13 +1,14 @@
 # Kravspec: personlig assistent för Jetson
 
-Arbetsnamn: **MAX Lite**. Etapp 1–6 är byggda och provade av Per.
+Arbetsnamn: **MAX Lite**. Etapp 1–6 är byggda och provade av Per. Etapp 8, Webb, och 9, Mail, är byggda och ingår i 1.0.0. Etapp 7, Android, är påbörjad.
 
 ## 1. Idé
 En liten personlig assistent som bor på en Jetson Orin Nano (8 GB). Per öppnar den i webbläsaren på datorn
 eller mobilen och möts av en levande figur i samma stil som MAX-botarna. Den minns Per, läser dokument och
-bilder, svarar på frågor och skriver kod som den kan provköra. Allt stannar på Jetson.
+bilder, svarar på frågor och skriver kod som den kan provköra. Allt stannar på Jetson,
+utom sökorden när Per själv slår på Webb och, om Per ansluter Gmail, mailen som hämtas och svaren Per skickar.
 
-**Ingår inte:** mail, kalender, kontoret, ljud, flera botar, flera användare, molntjänster, telemetri.
+**Ingår inte:** kalender, kontoret, ljud, flera botar, flera användare, molntjänster, telemetri.
 
 ## 2. Funktioner
 
@@ -19,6 +20,9 @@ bilder, svarar på frågor och skriver kod som den kan provköra. Allt stannar p
 | Tänk efter | Snabbt svar är standard. En knapp slår på tänkande. Vid kod föreslår appen det |
 | Minne | Sparar det Per berättar. Per kan se, ändra och radera allt |
 | Dokument | Dra in PDF, Word, text och Markdown i ett bibliotek. Svaret visar källans fil och textstycke |
+| Webb | En knapp per fråga, av från början. Appen söker, läser sidorna och visar källorna med länk. Sökorden syns medan den söker |
+| Djupsök | Flera sökningar i bakgrunden och en rapport med källor per avsnitt |
+| Mail | Inkorgen från Gmail, sorterad efter vad som väntar på Per, med etikett och sammanfattning. Svarsutkast och påminnelser |
 | Bilder | Dra in, klistra in eller fota med mobilen. Inskannade PDF-sidor läses som bilder |
 | Kod | Visas med kopiera och ladda ner. Python körs i sandlådan först efter Pers ja, varje gång |
 | Bakgrundsjobb | En kö. Chatten går före. Figuren visar att ett jobb pågår och säger till när det är klart |
@@ -57,7 +61,19 @@ Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rät
 - Backend får inte styra Docker, för det ger i praktiken höga rättigheter på Jetson. Sandlådan startas i stället
   av systemd när backend ansluter till en socket. Kod från modellen körs aldrig utanför sandlådan. Klarar
   sandlådan inte provet vid installationen är den avstängd.
-- Efter installationen görs inga anrop till internet.
+- Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
+  sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
+  Sökorden skrivs av modellen ur samtalet, så något ur det kan följa med. Därför visas de.
+- Mail är av tills Per ansluter Gmail. Då hämtar appen inkorgen var tionde minut över IMAP med TLS. Inkorgen öppnas
+  skrivskyddad, så inget där kan ändras eller markeras som läst. Mailen sorteras av modellen på Jetson.
+- Svar skickas över SMTP med TLS (`outbox.py`), bara när Per trycker på Skicka, och bara till adressen som står på knappen.
+  Modellen skriver utkast men kan inte skicka. Samma svar skickas inte två gånger.
+- Appen tar bara emot ett applösenord från Google. Det ligger i `mail.key` med rättigheterna 0600, utanför databasen och
+  säkerhetskopian. På Jetson är filen inte krypterad, på en sticka med lösenord är den det.
+- Mail är skrivna av främlingar. Modellen får bara sätta etikett, behov och sammanfattning
+  och skriva utkast. Vill mailet ha svaret till en annan adress än avsändarens varnar appen. Mailet visas som ren text utan
+  länkar och bilder, och avsändarens adress står alltid bredvid namnet.
+- Websidor är skrivna av främlingar. Modellen får dem bara som text, och appen hämtar aldrig något från hemnätet åt dem.
 - Stickans data kan låsas med ett lösenord (byggt 2026-12-23): databasen med SQLCipher, filerna med AES-GCM. Nyckeln
   är slumpad och låst med lösenordet genom scrypt. Installationen på Jetson har inget lösenord, för den startar av sig själv.
 - Det som raderas skrivs över i databasen (`secure_delete`).
@@ -98,6 +114,33 @@ Stopp efter varje etapp för Pers OK.
    På Windows ligger MAX Lite på port 8760: på en AMD-dator visades llamas egen sida i stället för MAX Lite på 8080.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
+
+7. **Android.** Allt körs på telefonen. Påbörjad 2026-12-23 på grenen `android`, där planen och mätningarna står.
+
+8. **Webb.** Beslutat 2026-12-23, efter förebild av Odysseus. Bara idéerna: Odysseus är AGPL och MAX Lite är MIT,
+   så ingen kod kopieras.
+   - **8a. Websök.** Byggd 2026-12-23 (`web.py`). Knappen Webb under rutan. Modellen skriver sökorden, appen söker på
+     DuckDuckGo utan nyckel, läser de fyra första sidorna (även PDF) och ger modellen de bästa utdragen. Källorna står
+     under svaret med länk. Provad 2026-12-24 med E2B på Jetson, genom en tunnel från Pers dator: 9 av 11
+     svar rätt eller ärligt "finns inte i texten", på cirka 8–12 s. E2B misstolkar ibland tabeller, som en lista med
+     Pythonversioner eller regn timme för timme. Därför visas källorna alltid.
+     Per godkände den 2026-12-24.
+   - **8b. Djupsök.** Byggd 2026-12-24 (`research.py`), ett bakgrundsjobb. Med Webb på syns "Djupsök i bakgrunden". Modellen
+     delar upp frågan i högst fyra delfrågor, appen söker och modellen svarar på en i taget. Sedan frågar appen vad som
+     fattas och söker på högst två till. Appen sätter ihop rapporten: svaret först, ett avsnitt per delfråga med källor,
+     och vad den inte hittade. Det som är läst finns kvar efter en omstart. Provad med E2B på Jetson genom en tunnel, cirka
+     två minuter. Per godkände den 2026-12-24.
+9. **Mail.** Inkorg över IMAP och SMTP med sortering, etiketter, sammanfattningar, påminnelser och svarsutkast. Per valde Gmail
+   först. Två delar, med stopp efter varje:
+   - **9a. Läsa.** Byggd 2026-12-24 (`mail.py`). De 50 senaste mailen från högst 30 dagar, i grupperna Väntar på dig, Att läsa och
+     Reklam. Det som lämnar inkorgen hos Google försvinner här också. Bilagor visas bara med namn. Provad med påhittade mail
+     och E2B på Jetson genom en tunnel: behovet rätt på 29 av 32, etiketten på 27.
+     Missarna är att hämta, boka och lämna tillbaka, som hamnar i Att läsa. Godkänd av Per 2026-12-24.
+   - **9b. Svara och påminna.** Byggd 2026-12-24. Per skriver kort vad svaret ska vara, modellen gör ett utkast, Per ändrar och
+     trycker på Skicka. Svaret går bara till en mottagare, utan bilagor. Ett mail kan markeras som klart eller läggas undan till
+     en tid. Påminnelsen syns i appen, inte som avisering i telefonen. Provad med påhittad Gmail.
+     Modellen får bara Pers egna ord, inte mailet: fick den se mailet hittade E2B på löften, som att moms ingår i priset.
+     Därför måste Per säga vad svaret är. Provad med E2B på Jetson. Ett riktigt svar genom Gmail återstår.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.

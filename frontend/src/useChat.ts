@@ -6,6 +6,8 @@ import type { Memory, Message, TurnEvent, TurnState } from './api';
 interface Live {
   turn: string;
   state: TurnState;
+  /** The words that are searched for on the web. */
+  about: string;
   text: string;
 }
 
@@ -69,7 +71,7 @@ export function useChat() {
 
   function listen(turn: string, id: string) {
     unfollow.current();
-    setLive({ turn, state: 'thinking', text: '' });
+    setLive({ turn, state: 'thinking', about: '', text: '' });
     const on = (event: TurnEvent) => {
       if (event.type === 'end') {
         const { message } = event;
@@ -91,7 +93,7 @@ export function useChat() {
           now && event.type === 'text'
             ? { ...now, text: now.text + event.value }
             : now && event.type === 'state'
-              ? { ...now, state: event.value }
+              ? { ...now, state: event.value, about: event.about ?? '' }
               : now,
         );
       }
@@ -101,13 +103,13 @@ export function useChat() {
   }
 
   /** True when the question was taken, so the box can be emptied. */
-  async function send(text: string, think: boolean, pictures: string[], document: string | null): Promise<boolean> {
+  async function send(text: string, think: boolean, pictures: string[], document: string | null, web: boolean): Promise<boolean> {
     const mine = visit.current;
     setSending(true);
     setProblem('');
     setAfter(null);
     try {
-      const asked = await api.ask(text, think, conversation, pictures, document);
+      const asked = await api.ask(text, think, conversation, pictures, document, web);
       if (visit.current !== mine) return true;
       setConversation(asked.conversation.id);
       setMessages((all) => [...all, asked.message]);
@@ -125,12 +127,12 @@ export function useChat() {
   }
 
   /** The answer comes later, from a job. A new conversation is left at once, to go on with something else. */
-  async function sendLater(text: string, pictures: string[], document: string | null): Promise<boolean> {
+  async function sendLater(text: string, pictures: string[], document: string | null, web: boolean): Promise<boolean> {
     const mine = visit.current;
     setSending(true);
     setProblem('');
     try {
-      const asked = await api.askLater(text, conversation, pictures, document);
+      const asked = await api.askLater(text, conversation, pictures, document, web);
       if (visit.current === mine && conversation) setMessages((all) => [...all, asked.message]);
       return true;
     } catch (error) {

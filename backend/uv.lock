@@ -225,9 +225,10 @@ wheels = [
 
 [[package]]
 name = "max-lite"
-version = "0.8.1"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -246,6 +247,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi" },
     { name = "cryptography", specifier = ">=46" },
     { name = "fastapi" },
     { name = "httpx" },

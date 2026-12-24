@@ -8,6 +8,7 @@ import { Jobs } from './Jobs';
 import { Mascot } from './figure/Mascot';
 import { Library } from './Library';
 import { DEFAULT_PROFILE } from './look';
+import { MailPanel } from './Mail';
 import { Markdown } from './Markdown';
 import { MOODS, moodFor } from './mood';
 import type { ModelState } from './mood';
@@ -17,6 +18,7 @@ import { Setup } from './Setup';
 import { useChat } from './useChat';
 import { useDocuments } from './useDocuments';
 import { useJobs } from './useJobs';
+import { useMail } from './useMail';
 import { useProfile } from './useProfile';
 
 export function App() {
@@ -90,11 +92,15 @@ function Home({
   const { model, version, sandbox } = useModel();
   const [text, setText] = useState('');
   const [think, setThink] = useState(false);
+  /** Stays on until it is turned off, and is always off in a new window. */
+  const [web, setWeb] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [settings, setSettings] = useState(false);
   const [library, setLibrary] = useState(false);
   const shelf = useDocuments();
   const work = useJobs();
+  const mail = useMail();
+  const [inbox, setInbox] = useState(false);
   /** The job that this conversation waits for, or has just got its answer from. */
   const job = work.jobs.find((j) => j.conversation_id === chat.conversation) ?? null;
   /** Goes with the next question. */
@@ -117,19 +123,21 @@ function Home({
     const written = text.trim();
     const question = written || (pictures.length > 1 ? 'Vad ser du på bilderna?' : 'Vad ser du på bilden?');
     setFileProblem('');
-    if (!(await chat.send(question, think, pictures, about?.id ?? null))) return;
+    if (!(await chat.send(question, think, pictures, about?.id ?? null, web && !about))) return;
     setText((now) => (now.trim() === written ? '' : now));
     setPictures((now) => now.filter((id) => !pictures.includes(id)));
   }
 
-  async function sendLater() {
+  /** With `deep` it is a report from many searches. */
+  async function sendLater(deep = false) {
     if (!ready || chat.sending) return;
     const written = text.trim();
     setFileProblem('');
-    if (!(await chat.sendLater(written || 'Beskriv bilden.', pictures, about?.id ?? null))) return;
+    if (!(await chat.sendLater(written || 'Beskriv bilden.', pictures, about?.id ?? null, deep))) return;
     setText((now) => (now.trim() === written ? '' : now));
     setPictures((now) => now.filter((id) => !pictures.includes(id)));
     setThink(false);
+    if (deep) setWeb(false);
     void work.load();
   }
 
@@ -151,7 +159,7 @@ function Home({
   /** The model hears by itself what the code printed. See prompt.py. */
   function fix() {
     atEnd.current = true;
-    void chat.send('Rätta felet och skriv hela programmet igen.', true, [], about?.id ?? null);
+    void chat.send('Rätta felet och skriv hela programmet igen.', true, [], about?.id ?? null, false);
   }
 
   /** Pictures go with the question. Documents go to the library, and the question is about them. */
@@ -227,6 +235,9 @@ function Home({
           <button type="button" onClick={() => setLibrary(true)}>
             Dokument
           </button>
+          <button type="button" onClick={() => setInbox(true)} aria-label={mail.waiting ? `Mail, ${mail.waiting} väntar på dig` : 'Mail'}>
+            Mail{mail.waiting > 0 && <span className="count">{mail.waiting}</span>}
+          </button>
           <button type="button" disabled={!known} onClick={() => setSettings(true)}>
             Anpassa
           </button>
@@ -242,6 +253,7 @@ function Home({
         />
         <p className="says" role="status">
           {known && <strong>{known.name}</strong>} {MOODS[mood].says}
+          {mood === 'browsing' && chat.live?.about && ` efter ”${chat.live.about}”`}
           {mood === 'reading' && ` ${shelf.reading?.name}`}
         </p>
         {empty && <h1>Hej! Vad funderar du på?</h1>}
@@ -321,6 +333,7 @@ function Home({
         <Composer
           text={text}
           think={think}
+          web={web}
           busy={chat.sending}
           answering={chat.live !== null}
           ready={ready}
@@ -332,11 +345,13 @@ function Home({
           onRemoveDocument={() => setChosen(null)}
           onText={setText}
           onThink={setThink}
+          onWeb={setWeb}
           onSend={() => {
             atEnd.current = true;
             void send();
           }}
           onLater={() => void sendLater()}
+          onDeep={() => void sendLater(true)}
           onStop={chat.stop}
         />
       </main>
@@ -355,6 +370,7 @@ function Home({
         onNew={startNew}
       />
       <Library open={library} shelf={shelf} onChoose={setChosen} onSummarize={(id) => void work.summarize(id)} onClose={() => setLibrary(false)} />
+      <MailPanel open={inbox} mail={mail} onClose={() => setInbox(false)} />
       <Settings
         open={settings}
         profile={profile}
@@ -375,7 +391,14 @@ function Sources({ sources }: { sources: Source[] }) {
       {sources.map((s, i) => (
         <figure key={i}>
           <figcaption>
-            <strong>{s.name}</strong>
+            {s.url ? (
+              <a href={s.url} target="_blank" rel="noreferrer">
+                {s.name}
+              </a>
+            ) : (
+              <strong>{s.name}</strong>
+            )}
+            {s.url && `, ${new URL(s.url).hostname}`}
             {s.page !== null && `, sida ${s.page}`}
             {s.heading && `, ${s.heading}`}
           </figcaption>

@@ -5,6 +5,7 @@ compares the answer with the passages instead.
 """
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from max_lite import library
 from max_lite.db import Row
@@ -20,21 +21,28 @@ def of(answer: str, passages: list[Row], question: str = "") -> list[Row]:
     for passage in passages:
         shared = said & set(library.words(passage["text"]))
         points = sum(_worth(word, asked) for word in shared)
-        if points and Path(passage["name"]).stem.casefold() in answer.casefold():
+        if passage.get("url"):
+            # A site that is named is enough: "6°" is not a word.
+            site = (urlsplit(passage["url"]).hostname or "").removeprefix("www.")
+            if site and site in answer.casefold():
+                points += ENOUGH
+        elif points and Path(passage["name"]).stem.casefold() in answer.casefold():
             points += ENOUGH
         scored.append(points)
     best = max(scored, default=0)
     if best < ENOUGH:
-        return []
+        # What was read on the web is always shown: the user can only check it there.
+        pages = {p["url"]: _copy(p) for p in reversed(passages) if p.get("url")}
+        return list(reversed(pages.values()))[:MOST]
     order = sorted(range(len(passages)), key=lambda i: -scored[i])
-    return [
-        {key: passages[i][key] for key in ("name", "page", "heading", "text")}
-        for i in order[:MOST]
-        if scored[i] >= max(ENOUGH, best / 2)
-    ]
+    return [_copy(passages[i]) for i in order[:MOST] if scored[i] >= max(ENOUGH, best / 2)]
 
 
 def _worth(word: str, asked: set[str]) -> float:
     if word in asked:  # repeated from the question, so it need not come from the passage
         return 0.5
     return ENOUGH if any(char.isdigit() for char in word) else 1
+
+
+def _copy(passage: Row) -> Row:
+    return {k: passage[k] for k in ("name", "page", "heading", "text", "url") if k in passage}

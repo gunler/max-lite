@@ -1,12 +1,13 @@
 [project]
 name = "max-lite"
-version = "0.8.1"
+version = "1.0.0"
 description = "Personlig assistent för Jetson Orin Nano"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi",
     "uvicorn",
     "httpx",
+    "certifi",
     "pypdfium2>=5.16.0",
     "pillow>=13.0.0",
     "sqlcipher3==0.6.2",

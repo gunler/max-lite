@@ -9,6 +9,7 @@ import { DOCUMENT_TYPES, stateWords } from './Library';
 export function Composer({
   text,
   think,
+  web,
   busy,
   answering,
   ready,
@@ -17,15 +18,18 @@ export function Composer({
   document,
   onText,
   onThink,
+  onWeb,
   onFiles,
   onRemovePicture,
   onRemoveDocument,
   onSend,
   onLater,
+  onDeep,
   onStop,
 }: {
   text: string;
   think: boolean;
+  web: boolean;
   busy: boolean;
   answering: boolean;
   /** There is something to send, and nothing it has to wait for. */
@@ -35,12 +39,15 @@ export function Composer({
   document: Document | null;
   onText: (text: string) => void;
   onThink: (think: boolean) => void;
+  onWeb: (web: boolean) => void;
   onFiles: (files: File[]) => void;
   onRemovePicture: (id: string) => void;
   onRemoveDocument: () => void;
   onSend: () => void;
   /** Send, but let the answer come later. */
   onLater: () => void;
+  /** Send, and get a report later. */
+  onDeep: () => void;
   onStop: () => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -142,7 +149,18 @@ export function Composer({
         >
           Tänk efter
         </button>
-        {think && !answering && (
+        {!document && (
+          <button
+            type="button"
+            className="toggle"
+            aria-pressed={web}
+            onClick={() => onWeb(!web)}
+            title="Söker på webben före svaret. Sökorden skickas till DuckDuckGo"
+          >
+            Webb
+          </button>
+        )}
+        {think && !(web && !document) && !answering && (
           <button
             type="button"
             className="suggest"
@@ -153,7 +171,18 @@ export function Composer({
             Skicka i bakgrunden
           </button>
         )}
-        {!think && !answering && asksForCode(text) && (
+        {web && !document && !answering && (
+          <button
+            type="button"
+            className="suggest"
+            disabled={busy || !ready || !text.trim() || pictures.length > 0}
+            onClick={onDeep}
+            title="Söker flera gånger och skriver en rapport med källor. Det tar några minuter, och du kan chatta så länge"
+          >
+            Djupsök i bakgrunden
+          </button>
+        )}
+        {!think && !web && !answering && asksForCode(text) && (
           <button type="button" className="suggest" onClick={() => onThink(true)}>
             Kod blir bättre med Tänk efter. Slå på
           </button>

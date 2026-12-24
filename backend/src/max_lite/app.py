@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, FiniteFloat, field_validator
 
 from max_lite import (
     __version__,
@@ -23,6 +23,7 @@ from max_lite import (
     jobs,
     library,
     llm,
+    mail,
     memory,
     pairing,
     pictures,
@@ -54,6 +55,8 @@ turns = Turns()
 running = asyncio.Lock()
 shelf = library.Library(turns.model)
 work = Jobs(turns.model)
+mailbox = mail.Mailbox(turns.model)
+GONE = "Mailet finns inte kvar i inkorgen."
 
 
 @asynccontextmanager
@@ -62,7 +65,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     pictures.clean()
     shelf.start()
     work.start()
+    mailbox.start()
     yield
+    await mailbox.stop()
     await work.stop()
     await shelf.stop()
     await turns.stop_all()
@@ -118,7 +123,9 @@ class AskBody(BaseModel):
     conversation_id: str | None = None
     pictures: list[str] = Field(default=[], max_length=config.MAX_PICTURES)
     document_id: str | None = None
-    #: Later, after some thinking, while the chat goes on.
+    #: Search the web first. The only thing that sends anything out of the house.
+    web: bool = False
+    #: Later, after some thinking, while the chat goes on. With `web` it is a report.
     background: bool = False
 
 
@@ -139,6 +146,28 @@ class ProfileBody(BaseModel):
         if not name:
             raise ValueError("empty")
         return name
+
+
+class MailBody(BaseModel):
+    address: str = Field(max_length=200)
+    password: str = Field(max_length=100)
+
+
+class MailChange(BaseModel):
+    done: bool = False
+    remind: FiniteFloat | None = None
+    draft: str = Field("", max_length=mail.MAX_ANSWER)
+
+
+class DraftBody(BaseModel):
+    wish: str = Field("", max_length=1_000)
+    name: str = Field("", max_length=100)
+
+
+class SendBody(BaseModel):
+    to: str = Field(max_length=200)
+    name: str = Field("", max_length=100)
+    text: str = Field(max_length=mail.MAX_ANSWER)
 
 
 class MemoryBody(BaseModel):
@@ -303,6 +332,72 @@ async def summarize(document_id: str) -> db.Row:
     )[0]
 
 
+@app.get("/api/mail")
+def inbox() -> dict[str, object]:
+    mails = mail.list_all()
+    left = sum(not m["sorted"] and m["uid"] not in mailbox.odd for m in mails)
+    return {"account": mail.account(), "mails": mails, "left": left}
+
+
+@app.put("/api/mail/account")
+async def connect_mail(body: MailBody) -> dict[str, bool]:
+    try:
+        await mailbox.connect(body.address, body.password)
+    except mail.Problem as err:
+        raise HTTPException(422, str(err)) from err
+    return {"ok": True}
+
+
+@app.delete("/api/mail/account")
+async def disconnect_mail() -> dict[str, bool]:
+    await mailbox.disconnect()
+    return {"ok": True}
+
+
+@app.post("/api/mail/check")
+async def check_mail() -> dict[str, bool]:
+    await mailbox.check()
+    return {"ok": True}
+
+
+@app.get("/api/mail/{uid}")
+def read_mail(uid: int) -> db.Row:
+    if found := mail.get(uid):
+        return found
+    raise HTTPException(404, GONE)
+
+
+@app.patch("/api/mail/{uid}")
+def change_mail(uid: int, body: MailChange) -> dict[str, bool]:
+    try:
+        if not mail.change(uid, body.model_dump(exclude_unset=True)):
+            raise HTTPException(404, GONE)
+    except mail.Problem as err:
+        raise HTTPException(422, str(err)) from err
+    return {"ok": True}
+
+
+@app.post("/api/mail/{uid}/draft")
+async def draft_answer(uid: int, body: DraftBody) -> dict[str, str]:
+    try:
+        return {"text": await mailbox.draft(uid, body.wish, body.name)}
+    except mail.Gone as err:
+        raise HTTPException(404, GONE) from err
+    except (mail.Problem, llm.ModelError) as err:
+        raise HTTPException(503, str(err)) from err
+
+
+@app.post("/api/mail/{uid}/send")
+async def send_answer(uid: int, body: SendBody) -> dict[str, bool]:
+    try:
+        await mailbox.send(uid, body.to, body.name, body.text)
+    except mail.Gone as err:
+        raise HTTPException(404, GONE) from err
+    except mail.Problem as err:
+        raise HTTPException(422, str(err)) from err
+    return {"ok": True}
+
+
 @app.get("/api/jobs")
 def list_jobs() -> list[db.Row]:
     return jobs.list_all()
@@ -378,6 +473,10 @@ async def ask(body: AskBody) -> db.Row:
         raise HTTPException(404, "Bilden finns inte längre. Lägg till den igen.")
     if body.document_id and _document(body.document_id)["state"] != "ready":
         raise HTTPException(409, "Dokumentet är inte läst än.")
+    if body.web and body.document_id:
+        raise HTTPException(422, "Webb går inte ihop med ett valt dokument.")
+    if body.web and body.background and body.pictures:
+        raise HTTPException(422, "En djupsökning kan inte utgå från en bild.")
     if body.conversation_id:
         row = _conversation(body.conversation_id)
         if jobs.active_in(row["id"]):
@@ -392,12 +491,15 @@ async def ask(body: AskBody) -> db.Row:
             raise HTTPException(409, "Vänta tills svaret är klart.")
         row = row or db.create_conversation(title_for(text))
         job, message = work.add(
-            "question", title_for(text), row["id"], text, body.document_id, body.pictures
-        )
+            "research" if body.web else "question",
+            title_for(text), row["id"], text, body.document_id, body.pictures,
+        )  # fmt: skip
         return {"conversation": row, "message": message, "turn": None, "job": job}
     row = row or db.create_conversation(title_for(text))
     try:
-        turn, message = turns.start(row["id"], text, body.think, body.pictures, body.document_id)
+        turn, message = turns.start(
+            row["id"], text, body.think, body.pictures, body.document_id, body.web
+        )
     except Busy:
         raise HTTPException(409, "Vänta tills svaret är klart.") from None
     return {"conversation": row, "message": message, "turn": turn.id, "job": None}
