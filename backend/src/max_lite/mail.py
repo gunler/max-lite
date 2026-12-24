@@ -1,4 +1,4 @@
-"""The inbox on Gmail: fetched over IMAP, and sorted by the model behind the chat.
+"""The inbox: fetched over IMAP, and sorted by the model behind the chat.
 
 The inbox is opened read-only, so nothing here can change or mark a mail. An answer is sent
 only by `Mailbox.send`, which the button in the app calls. The model can only write a draft.
@@ -14,7 +14,6 @@ import json
 import logging
 import os
 import re
-import ssl
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
@@ -24,16 +23,12 @@ from email.utils import parsedate_to_datetime
 from functools import partial
 from typing import Any
 
-import certifi
-
-from max_lite import config, db, llm, outbox, prompt, vault, web
+from max_lite import config, db, llm, mailserver, microsoft, outbox, prompt, vault, web
+from max_lite.mailserver import GMAIL, MICROSOFT, Key, Problem, Server
 from max_lite.model import Model
-from max_lite.outbox import Problem
 
 logger = logging.getLogger(__name__)
 
-HOST = "imap.gmail.com"
-TIMEOUT_S = 30
 #: What is shown: the newest ones, and none older than this.
 MAX_MAILS = 50
 MAX_DAYS = 30
@@ -135,8 +130,32 @@ class Gone(Exception):
 
 
 def account() -> db.Row | None:
+    """`provider` is what the user calls it, and `kind` which sort it is."""
     with db.connect() as con:
-        return con.execute("SELECT address, name, checked, problem FROM mail_account").fetchone()
+        row = con.execute(
+            "SELECT address, name, checked, problem, server FROM mail_account"
+        ).fetchone()
+    if row:
+        server = _server(row.pop("server"))
+        row |= {"kind": server.kind, "provider": server.name}
+    return row
+
+
+def _server(saved: str) -> Server:
+    return Server(**json.loads(saved)) if saved else GMAIL
+
+
+def _way_in() -> tuple[Server, str, Key]:
+    """Where the mailbox is, and what opens it. May ask Microsoft for a new token."""
+    with db.connect() as con:
+        row = con.execute("SELECT address, server FROM mail_account").fetchone()
+    server, secret = _server(row["server"]), _secret()
+    if server.kind != MICROSOFT.kind:
+        return server, row["address"], Key(secret)
+    token, new = microsoft.token(secret)
+    if new != secret:
+        _save_secret(new)
+    return server, row["address"], Key(token, is_token=True)
 
 
 def list_all() -> list[db.Row]:
@@ -191,57 +210,36 @@ def change(uid: int, changes: dict[str, Any]) -> bool:
         return done.rowcount > 0
 
 
-def _password() -> str:
+def _secret() -> str:
     try:
         return vault.read(config.DATA / SECRET).decode()
     except (OSError, ValueError, vault.Problem) as err:
         # After a restored backup, or when the stick has got a password.
-        raise Problem("Applösenordet finns inte kvar. Koppla bort Gmail och anslut igen.") from err
+        raise Problem("Inloggningen finns inte kvar. Koppla bort mailen och anslut igen.") from err
 
 
-def _save_password(password: str) -> None:
-    path = config.DATA / SECRET
+def _save_secret(secret: str) -> None:
+    """Changed in one step, or a power cut could lose the way in."""
+    path = config.DATA / f"{SECRET}.new"
     path.unlink(missing_ok=True)
     os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-    vault.write(path, password.encode())
+    vault.write(path, secret.encode())
+    path.replace(config.DATA / SECRET)
 
 
-# ---------- Gmail ----------
+# ---------- The inbox ----------
 
 
-def _login(address: str, password: str) -> imaplib.IMAP4_SSL:
-    # Python on the stick has no certificates of its own, and must not go without.
-    safe = ssl.create_default_context(cafile=certifi.where())
-    try:
-        con = imaplib.IMAP4_SSL(HOST, ssl_context=safe, timeout=TIMEOUT_S)
-    except (OSError, imaplib.IMAP4.error) as err:
-        raise Problem("Jag når inte Gmail. Kontrollera internet.") from err
-    try:
-        con.login(address, password)
-    except imaplib.IMAP4.abort as err:
-        _logout(con)
-        raise Problem("Gmail bröt kontakten. Försök igen om en stund.") from err
-    except imaplib.IMAP4.error as err:
-        _logout(con)
-        raise Problem("Gmail godtog inte adressen och applösenordet.") from err
-    except OSError as err:
-        _logout(con)
-        raise Problem("Kontakten med Gmail bröts.") from err
-    return con
+def _try(server: Server, address: str, key: Key) -> None:
+    mailserver.close_inbox(mailserver.open_inbox(server, address, key))
+    if server.kind == "own":  # what was typed wrong shows now, not when the first answer is sent
+        mailserver.close_outbox(mailserver.open_outbox(server, address, key))
 
 
-def _logout(con: imaplib.IMAP4) -> None:
-    with suppress(OSError, imaplib.IMAP4.error):
-        con.logout()
-
-
-def _try(address: str, password: str) -> None:
-    _logout(_login(address, password))
-
-
-def _fetch(address: str, password: str) -> None:
+def _fetch() -> None:
     """Makes the saved mails the same as the newest in the inbox."""
-    con = _login(address, password)
+    server, address, key = _way_in()
+    con = mailserver.open_inbox(server, address, key)
     try:
         _ok(con.select("INBOX", readonly=True))
         validity = int((con.response("UIDVALIDITY")[1] or [b"0"])[0] or 0)
@@ -259,9 +257,9 @@ def _fetch(address: str, password: str) -> None:
                 _take(con, uid)
         _mark_seen(con, newest)
     except (OSError, imaplib.IMAP4.error) as err:
-        raise Problem("Kontakten med Gmail bröts. Jag försöker igen om en stund.") from err
+        raise Problem(f"Kontakten med {server.name} bröts. Jag försöker igen om en stund.") from err
     finally:
-        _logout(con)
+        mailserver.close_inbox(con)
 
 
 def _ok(answer: tuple[str, list[Any]]) -> list[Any]:
@@ -286,7 +284,7 @@ def _keep(validity: int, newest: list[int]) -> set[int]:
     """Forgets what has left the inbox. Returns what is already here."""
     with db.connect() as con:
         saved = con.execute("SELECT validity FROM mail_account").fetchone()
-        if saved and saved["validity"] != validity:  # Gmail has numbered the mails again
+        if saved and saved["validity"] != validity:  # the server has numbered the mails again
             con.execute("DELETE FROM mails")
             con.execute("UPDATE mail_account SET validity = ?", (validity,))
         here = {row["uid"] for row in con.execute("SELECT uid FROM mails")}
@@ -495,19 +493,30 @@ def _one_of(words: dict[str, str], said: list[str]) -> str | None:
     return next((word for word in words if text.startswith(word.casefold())), None)
 
 
+def _checked(address: str) -> str:
+    address = address.strip()
+    if not ADDRESS.fullmatch(address):
+        raise Problem("Det där ser inte ut som en mailadress.")
+    return address
+
+
 class Mailbox:
     def __init__(self, model: Model) -> None:
         self._model = model
         self._news = asyncio.Event()
-        self._gmail = asyncio.Lock()
+        self._box = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
         #: The model could not sort these. They are tried again after a restart.
         self._odd: set[int] = set()
+        #: A login at Microsoft that the user is in the middle of.
+        self._waiting: asyncio.Task[None] | None = None
+        self._signing: dict[str, Any] | None = None
 
     def start(self) -> None:
         self._task = asyncio.create_task(self._run())
 
     async def stop(self) -> None:
+        await self._stop_waiting()
         if self._task:
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
@@ -516,23 +525,73 @@ class Mailbox:
     def odd(self) -> set[int]:
         return self._odd
 
-    async def connect(self, address: str, password: str) -> None:
-        address, password = address.strip(), re.sub(r"\s", "", password)
-        if not ADDRESS.fullmatch(address):
-            raise Problem("Det där ser inte ut som en mailadress.")
-        if not APP_PASSWORD.fullmatch(password):
-            raise Problem(
-                "Det där är inget applösenord. Det har 16 små bokstäver och skapas hos Google. "
-                "Använd inte ditt vanliga lösenord."
-            )
-        async with self._gmail:
-            await asyncio.to_thread(_try, address, password)
-            self._forget()
-            _save_password(password)
-            with db.connect() as con:
-                con.execute(
-                    "INSERT INTO mail_account (only_row, address) VALUES (1, ?)", (address,)
+    @property
+    def signing(self) -> dict[str, Any] | None:
+        """What the user is to do at Microsoft, or why it failed."""
+        return self._signing
+
+    async def connect(self, address: str, password: str, server: Server = GMAIL) -> None:
+        address = _checked(address)
+        if server.kind == GMAIL.kind:
+            password = re.sub(r"\s", "", password)
+            if not APP_PASSWORD.fullmatch(password):
+                raise Problem(
+                    "Det där är inget applösenord. Det har 16 små bokstäver och skapas hos Google. "
+                    "Använd inte ditt vanliga lösenord."
                 )
+        elif not (password.isascii() and password.isprintable()):
+            raise Problem(
+                "Lösenordet har tecken som inte går att skicka säkert, till exempel å, ä eller ö. "
+                "Byt lösenord hos leverantören, eller skapa ett applösenord."
+            )
+        await self._stop_waiting()
+        async with self._box:
+            await self._enter(address, server, Key(password), password)
+
+    async def connect_microsoft(self, address: str, app: str) -> None:
+        """Gets a code. The rest happens when the user has typed it at Microsoft."""
+        address, app = _checked(address), microsoft.APP or app.strip().lower()
+        await self._stop_waiting()
+        begun = await asyncio.to_thread(microsoft.begin, app)
+        self._signing = {"code": begun["code"], "page": begun["page"], "problem": ""}
+        self._waiting = asyncio.create_task(self._wait_for(address, app, begun))
+
+    async def _wait_for(self, address: str, app: str, begun: dict[str, Any]) -> None:
+        try:
+            secret = None
+            while secret is None:
+                await asyncio.sleep(begun["wait"])
+                if time.time() > begun["ends"]:
+                    raise Problem("Koden gäller inte längre. Börja om.")
+                with suppress(microsoft.Unreachable):
+                    secret = await asyncio.to_thread(microsoft.finished, app, begun["device"])
+            token, secret = microsoft.token(secret)
+            async with self._box:
+                await self._enter(address, MICROSOFT, Key(token, is_token=True), secret)
+            self._signing = None
+        except Problem as err:
+            self._signing = {"code": "", "page": "", "problem": str(err)}
+        except Exception:
+            logger.exception("the login at Microsoft failed")
+            self._signing = {"code": "", "page": "", "problem": "Något gick fel. Se loggen."}
+
+    async def _stop_waiting(self) -> None:
+        self._signing = None
+        if self._waiting:
+            self._waiting.cancel()
+            await asyncio.gather(self._waiting, return_exceptions=True)
+            self._waiting = None
+
+    async def _enter(self, address: str, server: Server, key: Key, secret: str) -> None:
+        """Saves nothing before the servers have said yes."""
+        await asyncio.to_thread(_try, server, address, key)
+        self._forget()
+        _save_secret(secret)
+        with db.connect() as con:
+            con.execute(
+                "INSERT INTO mail_account (only_row, address, server) VALUES (1, ?, ?)",
+                (address, json.dumps(server.saved())),
+            )
         self._news.set()
 
     async def draft(self, uid: int, wish: str, name: str) -> str:
@@ -550,7 +609,7 @@ class Mailbox:
 
     async def send(self, uid: int, to: str, name: str, text: str) -> None:
         """`to` is what the user saw next to the button. The answer goes there or nowhere."""
-        async with self._gmail:
+        async with self._box:
             mail, now = get(uid), account()
             if not mail or not now:
                 raise Gone
@@ -561,7 +620,8 @@ class Mailbox:
             if text.strip() == mail["answer"]:  # the button was pressed twice
                 raise Problem("Det svaret är redan skickat.")
             made = outbox.letter(now["address"], _set_name(name), mail, text)
-            await asyncio.to_thread(outbox.send, now["address"], _password(), made)
+            way = await asyncio.to_thread(_way_in)
+            await asyncio.to_thread(outbox.send, *way, made)
             with db.connect() as con:
                 con.execute(
                     "UPDATE mails SET answer = ?, answered = ?, draft = '', remind = NULL, "
@@ -570,7 +630,9 @@ class Mailbox:
                 )
 
     async def disconnect(self) -> None:
-        async with self._gmail:
+        """Also stops a login that is not finished."""
+        await self._stop_waiting()
+        async with self._box:
             self._forget()
 
     def _forget(self) -> None:
@@ -579,16 +641,17 @@ class Mailbox:
             con.execute("DELETE FROM mails")
             con.execute("DELETE FROM mail_account")
         self._odd.clear()
+        microsoft.forget()
 
     async def check(self) -> None:
         """Fetches what is new. What went wrong is saved, and shown in the inbox."""
-        async with self._gmail:
+        async with self._box:
             now = account()
             if now is None:
                 return
             problem = ""
             try:
-                await asyncio.to_thread(_fetch, now["address"], _password())
+                await asyncio.to_thread(_fetch)
             except Problem as err:
                 problem = str(err)
             except Exception:

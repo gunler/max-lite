@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, words } from './api';
-import type { Inbox, Mail } from './api';
+import type { Inbox, Mail, MailServer } from './api';
 
 const BUSY_MS = 3_000;
 const CALM_MS = 60_000;
@@ -13,13 +13,15 @@ export const isLater = (m: Mail, now = Date.now()) => m.remind !== null && m.rem
 export const isWaiting = (m: Mail, now = Date.now()) =>
   !m.done && !isLater(m, now) && (isDue(m, now) || m.need === 'svara' || m.need === 'göra');
 
-/** The inbox on Gmail. The server fetches and sorts it, and this only looks at what is there. */
+/** The inbox. The server fetches and sorts it, and this only looks at what is there. */
 export function useMail() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const account = inbox?.account ?? null;
   const working = account !== null && ((inbox?.left ?? 0) > 0 || (!account.checked && !account.problem));
+  /** The user is typing the code at Microsoft. */
+  const signing = !!inbox?.signing?.code;
 
   const load = useCallback(() => api.inbox().then(setInbox, () => undefined), []);
 
@@ -32,10 +34,10 @@ export function useMail() {
     return () => document.removeEventListener('visibilitychange', shown);
   }, [load]);
   useEffect(() => {
-    if (account === null) return;
-    const timer = setInterval(() => document.visibilityState === 'visible' && void load(), working ? BUSY_MS : CALM_MS);
+    if (account === null && !signing) return;
+    const timer = setInterval(() => document.visibilityState === 'visible' && void load(), working || signing ? BUSY_MS : CALM_MS);
     return () => clearInterval(timer);
-  }, [account === null, working, load]);
+  }, [account === null, working, signing, load]);
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     setProblem('');
@@ -59,7 +61,8 @@ export function useMail() {
     load,
     /** How many mails wait for the user. */
     waiting: inbox?.mails.filter((m) => isWaiting(m)).length ?? 0,
-    connect: (address: string, password: string) => run(() => api.connectMail(address, password)),
+    connect: (address: string, password: string, server?: MailServer) => run(() => api.connectMail(address, password, server)),
+    connectMicrosoft: (address: string, app: string) => run(() => api.connectMicrosoft(address, app)),
     disconnect: () => run(api.disconnectMail),
     check: () => run(api.checkMail),
   };

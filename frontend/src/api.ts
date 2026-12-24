@@ -105,10 +105,30 @@ export interface WholeMail extends Mail {
 }
 
 export interface Inbox {
-  account: { address: string; name: string; checked: number | null; problem: string } | null;
+  account: {
+    address: string;
+    name: string;
+    kind: 'gmail' | 'microsoft' | 'own';
+    /** What to call it in a sentence. */
+    provider: string;
+    checked: number | null;
+    problem: string;
+  } | null;
   mails: Mail[];
   /** How many that are not sorted yet. */
   left: number;
+  /** A login at Microsoft: what the user is to type there, or why it failed. */
+  signing: { code: string; page: string; problem: string } | null;
+  /** The user must have an ID of their own from Microsoft. */
+  needs_app: boolean;
+}
+
+export interface MailServer {
+  imap: string;
+  imap_port: number;
+  smtp: string;
+  smtp_port: number;
+  login: string;
 }
 
 export interface Job {
@@ -208,7 +228,9 @@ export const api = {
   removeJob: (id: string) => call(`/jobs/${id}`, 'DELETE'),
   inbox: () => call<Inbox>('/mail'),
   mail: (uid: number) => call<WholeMail>(`/mail/${uid}`),
-  connectMail: (address: string, password: string) => call('/mail/account', 'PUT', { address, password }),
+  /** Without a server it is Gmail. */
+  connectMail: (address: string, password: string, server?: MailServer) => call('/mail/account', 'PUT', { address, password, server }),
+  connectMicrosoft: (address: string, app: string) => call('/mail/microsoft', 'POST', { address, app }),
   disconnectMail: () => call('/mail/account', 'DELETE'),
   checkMail: () => call('/mail/check', 'POST'),
   changeMail: (uid: number, change: { done?: boolean; remind?: number | null; draft?: string }) => call(`/mail/${uid}`, 'PATCH', change),

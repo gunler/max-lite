@@ -199,8 +199,8 @@ def test_a_search_on_the_web_gets_nothing_from_a_mail(inbox):
 
 def test_the_persona_knows_if_there_is_mail():
     db.init()
-    assert "ansluta Gmail" in prompt.system(date.today(), profile(), [])
-    assert "ansluta Gmail" not in prompt.system(date.today(), profile(), [], True)
+    assert "ansluta sin mail" in prompt.system(date.today(), profile(), [])
+    assert "ansluta sin mail" not in prompt.system(date.today(), profile(), [], True)
 
 
 # ---------- The whole way ----------

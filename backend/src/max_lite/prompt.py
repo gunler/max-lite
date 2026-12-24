@@ -25,7 +25,7 @@ MAIL = (
     "själv. Vill användaren svara på ett mail gör appen ett utkast, som användaren själv skickar. "
     "Säg aldrig att du har skickat något."
 )
-NO_MAIL = "Du kommer inte åt någon mail. Användaren kan ansluta Gmail under Mail."
+NO_MAIL = "Du kommer inte åt någon mail. Användaren kan ansluta sin mail under Mail."
 CODE_RULES = (
     "När du skriver kod: skriv hela programmet i ett enda kodblock med språkets namn, och låt det "
     "skriva ut ett exempel med print. Du kan inte köra kod själv. Användaren trycker på Kör vid "

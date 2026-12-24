@@ -24,7 +24,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 | **Dokument med källor** | PDF, Word, text och Markdown. Under svaret står filen och textstycket det bygger på |
 | **Webb** | Slå på Webb under rutan, så söker appen på DuckDuckGo, läser sidorna och svarar med länkar till källorna |
 | **Djupsök** | Delar upp en större fråga, söker flera gånger i bakgrunden och skriver en rapport med källor. Du kan chatta så länge |
-| **Mail** | Hämtar inkorgen från Gmail, visar vad som väntar på dig och sammanfattar varje mail. Skriver utkast till svar, som du själv skickar, och påminner dig. Fråga om mailen i chatten, eller skriv "svara Anna att jag kommer" |
+| **Mail** | Hämtar inkorgen från Gmail, Hotmail eller en egen mailserver, visar vad som väntar på dig och sammanfattar varje mail. Skriver utkast till svar, som du själv skickar, och påminner dig. Fråga om mailen i chatten, eller skriv "svara Anna att jag kommer" |
 | **Bilder** | Dra in, klistra in eller fota med mobilen. Inskannade sidor läses också |
 | **Kod i sandlåda** | Python körs utan nätverk och utan dina filer, och bara när du trycker på **Kör** |
 | **Bakgrundsjobb** | Sammanfattar långa dokument medan du chattar vidare |
@@ -59,11 +59,11 @@ flowchart LR
     end
 ```
 
-- **Privat:** modellerna nås bara från datorn själv, och inget skickas till internet om du inte slår på Webb för en fråga. Ansluter du Gmail hämtas inkorgen därifrån, men mailen läses av modellen hemma hos dig. Svar skickas bara när du trycker på Skicka.
+- **Privat:** modellerna nås bara från datorn själv, och inget skickas till internet om du inte slår på Webb för en fråga. Ansluter du din mail hämtas inkorgen från leverantören, men mailen läses av modellen hemma hos dig. Svar skickas bara när du trycker på Skicka.
 - **Kopplade enheter:** varje dator och mobil kopplas en gång med en engångskod.
 - **Snabb nog:** cirka 25 tokens per sekund på Jetson.
 
-**Läge:** version 1.0. Webb, Djupsök och Mail är provade med modellen på Jetson. Att skicka ett riktigt svar genom Gmail är ännu inte provat. USB-stickan är provad på Jetson och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
+**Läge:** version 1.2. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
@@ -192,8 +192,24 @@ Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite` på stickan. Grafikk
 - Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite/data`.
 - Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
   sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
-- Ansluter du Gmail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Svar går genom Gmail när du trycker på Skicka. Applösenordet ligger i en egen fil på din
+- Ansluter du din mail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Svar går genom din mailleverantör när du trycker på Skicka. Lösenordet eller nyckeln ligger i en egen fil på din
   Jetson och följer inte med i säkerhetskopian.
+
+## Ansluta mail
+Ett konto i taget. Öppna **Mail** i appen och välj:
+
+- **Gmail:** skapa ett applösenord hos Google. Länken finns i appen.
+- **Annan mail:** skriv leverantörens servrar för IMAP och SMTP. Anslutningen måste vara krypterad. POP fungerar inte.
+  Svar du skickar syns i appen, men kanske inte i Skickat hos leverantören.
+- **Hotmail, Outlook.com, Live och MSN:** Microsoft tar inte emot lösenord från mailprogram. Du loggar in hos Microsoft med
+  en kod från appen, och appen måste vara registrerad där. Det gör du en gång:
+  1. Logga in på [entra.microsoft.com](https://entra.microsoft.com). Microsoft kan kräva att du först skaffar ett Azure-konto.
+  2. Välj App registrations, New registration. Skriv ett namn och välj **Personal accounts only**.
+  3. Öppna Authentication och slå på **Allow public client flows**.
+  4. Öppna API permissions och lägg till **IMAP.AccessAsUser.All** och **SMTP.Send** som Delegated permissions. De finns under
+     Office 365 Exchange Online. Hittar du dem inte, prova utan.
+  5. Kopiera **Application (client) ID** och klistra in det som Program-ID i appen. Det är inte hemligt.
+  6. Slå på IMAP på outlook.com: Inställningar, E-post, Vidarebefordran och IMAP.
 
 ## Utveckla
 Backend i `backend/` (Python 3.12, FastAPI), gränssnitt i `frontend/` (React), installation i `installation/`.

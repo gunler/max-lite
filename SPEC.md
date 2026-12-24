@@ -6,7 +6,7 @@ Arbetsnamn: **MAX Lite**. Etapp 1–6 är byggda och provade av Per. Etapp 8, We
 En liten personlig assistent som bor på en Jetson Orin Nano (8 GB). Per öppnar den i webbläsaren på datorn
 eller mobilen och möts av en levande figur i samma stil som MAX-botarna. Den minns Per, läser dokument och
 bilder, svarar på frågor och skriver kod som den kan provköra. Allt stannar på Jetson,
-utom sökorden när Per själv slår på Webb och, om Per ansluter Gmail, mailen som hämtas och svaren Per skickar.
+utom sökorden när Per själv slår på Webb och, om Per ansluter sin mail, mailen som hämtas och svaren Per skickar.
 
 **Ingår inte:** kalender, kontoret, ljud, flera botar, flera användare, molntjänster, telemetri.
 
@@ -22,7 +22,7 @@ utom sökorden när Per själv slår på Webb och, om Per ansluter Gmail, mailen
 | Dokument | Dra in PDF, Word, text och Markdown i ett bibliotek. Svaret visar källans fil och textstycke |
 | Webb | En knapp per fråga, av från början. Appen söker, läser sidorna och visar källorna med länk. Sökorden syns medan den söker |
 | Djupsök | Flera sökningar i bakgrunden och en rapport med källor per avsnitt |
-| Mail | Inkorgen från Gmail, sorterad efter vad som väntar på Per, med etikett och sammanfattning. Svarsutkast och påminnelser |
+| Mail | Inkorgen från Gmail, Hotmail eller en egen mailserver, sorterad efter vad som väntar på Per, med etikett och sammanfattning. Svarsutkast och påminnelser |
 | Bilder | Dra in, klistra in eller fota med mobilen. Inskannade PDF-sidor läses som bilder |
 | Kod | Visas med kopiera och ladda ner. Python körs i sandlådan först efter Pers ja, varje gång |
 | Bakgrundsjobb | En kö. Chatten går före. Figuren visar att ett jobb pågår och säger till när det är klart |
@@ -64,11 +64,13 @@ Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rät
 - Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
   sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
   Sökorden skrivs av modellen ur samtalet, så något ur det kan följa med. Därför visas de.
-- Mail är av tills Per ansluter Gmail. Då hämtar appen inkorgen var tionde minut över IMAP med TLS. Inkorgen öppnas
+- Mail är av tills Per ansluter den. Då hämtar appen inkorgen var tionde minut över IMAP med TLS. Inkorgen öppnas
   skrivskyddad, så inget där kan ändras eller markeras som läst. Mailen sorteras av modellen på Jetson.
 - Svar skickas över SMTP med TLS (`outbox.py`), bara när Per trycker på Skicka, och bara till adressen som står på knappen.
   Modellen skriver utkast men kan inte skicka. Samma svar skickas inte två gånger.
-- Appen tar bara emot ett applösenord från Google. Det ligger i `mail.key` med rättigheterna 0600, utanför databasen och
+- För Gmail tar appen bara emot ett applösenord. För Hotmail loggar Per in hos Microsoft med en kod, så appen ser aldrig
+  lösenordet utan får en nyckel som bara gäller mail. Egna servrar måste ha TLS och giltigt certifikat, annars skickas
+  inget lösenord. Lösenordet eller nyckeln ligger i `mail.key` med rättigheterna 0600, utanför databasen och
   säkerhetskopian. På Jetson är filen inte krypterad, på en sticka med lösenord är den det.
 - Mail är skrivna av främlingar. Modellen får bara sätta etikett, behov och sammanfattning
   och skriva utkast. Vill mailet ha svaret till en annan adress än avsändarens varnar appen. Mailet visas som ren text utan
@@ -149,6 +151,11 @@ Stopp efter varje etapp för Pers OK.
      Listan över inkorgen skriver appen själv: E2B tappade hälften av mailen. Efter mail om lösenord och konton varnar appen, för
      E2B förde vidare ett bluffmails uppmaning som sitt eget råd. Provad med E2B på Jetson 2026-12-24, 0,5–4 s per svar.
      Mailens text sparas inte i samtalet, länkar i mail visas inte för modellen, och inget ur ett mail blir sökord för Webb.
+   - **9d. Hotmail och egen mailserver.** Per bad om den 2026-12-24 (`mailserver.py`, `microsoft.py`). Ett konto i taget. Egen server
+     tar IMAP (993, eller 143 med STARTTLS) och SMTP (465, annars STARTTLS), och båda provas innan något sparas. POP är inte byggt:
+     det saknar läst-markering och hållbara nummer på mailen. Microsoft slutade ta emot lösenord 2024, så Hotmail kräver ett
+     program-ID som Per registrerar en gång. Det kan byggas in i `microsoft.APP`. Provad med påhittade servrar, och mot Microsofts
+     riktiga servrar utan konto. En riktig inloggning återstår.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.
