@@ -56,7 +56,7 @@ class Maker
 
     public Maker(string target, Action<string, double> report)
     {
-        stick = Path.Combine(target, "MAX-Lite");
+        stick = Path.Combine(target, "MAX-Lite-007");
         this.report = report;
     }
 
@@ -96,7 +96,7 @@ class Maker
         var python = Path.Combine(stick, "windows", "python", "python.exe");
         if (!File.Exists(python)) return;
         try { File.Open(python, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); }
-        catch (IOException) { throw new Problem("MAX Lite körs från stickan. Stoppa det med Ctrl+C i fönstret och försök igen."); }
+        catch (IOException) { throw new Problem("MAX Lite 007 körs från stickan. Stoppa det med Ctrl+C i fönstret och försök igen."); }
     }
 
     void Fetch(Model model)
@@ -302,12 +302,12 @@ class Stick
             {
                 if (!drive.IsReady || drive.DriveType != DriveType.Removable && !usb.Contains(drive.Name[0])) continue;
                 if (drive.Name == Path.GetPathRoot(Environment.SystemDirectory)) continue;
-                bool has = Directory.Exists(Path.Combine(drive.Name, "MAX-Lite", "windows"));
+                bool has = Directory.Exists(Path.Combine(drive.Name, "MAX-Lite-007", "windows"));
                 all.Add(new Stick
                 {
                     Root = drive.Name,
                     Text = string.Format("{0} {1} – {2:0} GB, {3:0.0} GB ledigt{4}", drive.Name.TrimEnd('\\'), drive.VolumeLabel,
-                        drive.TotalSize / 1e9, drive.AvailableFreeSpace / 1e9, has ? " (har MAX Lite)" : ""),
+                        drive.TotalSize / 1e9, drive.AvailableFreeSpace / 1e9, has ? " (har MAX Lite 007)" : ""),
                 });
             }
             catch (IOException) { }
@@ -330,7 +330,7 @@ class Window : Form
     public Window()
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        Text = "MAX Lite " + version.ToString(3) + " – skapa USB-sticka";
+        Text = "MAX Lite 007 " + version.ToString(3) + " – skapa USB-sticka";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -347,7 +347,7 @@ class Window : Form
         var text = new Label
         {
             Text = "Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT. Inget formateras, och det som redan finns på "
-                + "stickan rörs inte. Har den redan MAX Lite uppdateras programmet, och samtal och dokument finns kvar.",
+                + "stickan rörs inte. Har den redan MAX Lite 007 uppdateras programmet, och samtal och dokument finns kvar.",
             AutoSize = true, MaximumSize = new Size(500, 0), Margin = new Padding(3, 8, 3, 14),
         };
         grid.Controls.Add(title); grid.SetColumnSpan(title, 2);
@@ -385,7 +385,7 @@ class Window : Form
         var stick = (Stick)sticks.SelectedItem;
         var work = new Maker(stick.Root, Report);
         var missing = work.Missing();
-        var question = "MAX Lite läggs i " + stick.Root + "MAX-Lite. Annat på stickan rörs inte.\n\n"
+        var question = "MAX Lite 007 läggs i " + stick.Root + "MAX-Lite-007. Annat på stickan rörs inte.\n\n"
             + (missing > 0 ? string.Format("Upp till {0:0.0} GB modeller hämtas från huggingface.co. Bryts det fortsätter det nästa gång.\n\n", missing / 1e9) : "")
             + "Vill du fortsätta?";
         if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
@@ -411,11 +411,11 @@ class Window : Form
         if (cancelled) { bar.Value = 0; status.Text = "Avbrutet. Det som är hämtat finns kvar till nästa gång."; return; }
         if (failed != null) { bar.Value = 0; status.Text = "Det blev inte klart."; MessageBox.Show(this, failed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         bar.Value = bar.Maximum;
-        status.Text = "Klart! Öppna mappen MAX-Lite på stickan och dubbelklicka på Starta-Windows.";
-        var question = "Stickan är klar.\n\nStarta MAX Lite med Starta-Windows i mappen MAX-Lite. Då får du också välja ett lösenord. "
+        status.Text = "Klart! Öppna mappen MAX-Lite-007 på stickan och dubbelklicka på Starta-Windows.";
+        var question = "Stickan är klar.\n\nStarta MAX Lite med Starta-Windows i mappen MAX-Lite-007. Då får du också välja ett lösenord. "
             + "Mata ut stickan i Windows innan du drar ur den.\n\nVill du öppna mappen nu?";
         if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-            Process.Start("explorer.exe", "\"" + Path.Combine(stick.Root, "MAX-Lite") + "\"");
+            Process.Start("explorer.exe", "\"" + Path.Combine(stick.Root, "MAX-Lite-007") + "\"");
     }
 
     /// <summary>From the thread that works, many times a second.</summary>

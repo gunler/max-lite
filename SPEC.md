@@ -113,7 +113,7 @@ Stopp efter varje etapp för Pers OK.
    `MAX-Lite-sticka.exe` (`scripts/paketera-installer.ps1`) gör en sticka på en Windows-dator utan Jetson. Programmet
    ligger i filen, modellerna hämtas från samma låsta adresser som på Jetson. Jetsons motor (1 GB) är inte med: den lägger
    `max-lite sticka` till.
-   På Windows ligger MAX Lite på port 8760: på en AMD-dator visades llamas egen sida i stället för MAX Lite på 8080.
+   På Windows ligger MAX Lite på port 8760 (007 på 8767, och på Jetson-stickan 8087, i mappen `MAX-Lite-007`): på en AMD-dator visades llamas egen sida i stället för MAX Lite på 8080.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
 

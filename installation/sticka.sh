@@ -26,7 +26,7 @@ for file in "$MODEL" "$VISION" "$SEARCH"; do
 done
 docker image inspect "$IMAGE" >/dev/null 2>&1 || die "Motorn saknas i Docker. Kör installationen igen."
 
-stick="$target/MAX-Lite"
+stick="$target/MAX-Lite-007"  # the ordinary MAX Lite has its own folder beside it
 need=7
 [ ! -f "$stick/modeller/$MODEL" ] || need=2
 free=$(df -Pk "$target" | awk 'NR == 2 {print int($4 / 1048576)}')

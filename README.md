@@ -148,12 +148,14 @@ Vid en uppdatering behålls den förra versionen tills den nya har svarat. Start
 ## USB-sticka
 Stickan kör MAX Lite på en Jetson med JetPack 7, eller en dator med Windows, utan att något installeras. Program, modeller och data ligger på stickan.
 
+Den vanliga MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
+
 ### Skapa en sticka på Windows
-Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-lite/releases/latest). Den är gjord för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation, administratör eller Jetson.
+Bygg `MAX-Lite-007-sticka.exe` med `scripts\paketera-installer.ps1`. Den är gjord för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation, administratör eller Jetson.
 
 1. Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT.
 2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna (4,9 GB) hämtas från huggingface.co och kontrolleras. Bryts det fortsätter det där det var nästa gång.
-3. Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite` på stickan och välj ett lösenord.
+3. Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite-007` på stickan och välj ett lösenord.
 
 - Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite redan där uppdateras det, och samtal och dokument finns kvar.
 - Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
@@ -163,7 +165,7 @@ Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-l
 ### Skapa eller komplettera en sticka på Jetson
 1. Använd en sticka på minst 16 GB, helst snabb USB 3, formaterad som exFAT.
 2. Sätt i den i en Jetson där MAX Lite är installerat, och kör `max-lite sticka`. Den formaterar inte, och annat på stickan rörs inte.
-3. Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh`. Är MAX Lite igång på datorn, kör `max-lite stoppa` först.
+3. Starta med `bash /sökväg/till/stickan/MAX-Lite-007/starta-jetson.sh`. Är MAX Lite igång på datorn, kör `max-lite stoppa` först.
 4. Stoppa med Ctrl+C, vänta på "Stoppat" och mata ut stickan.
 
 **Lägg till Windows på stickan.** Sätt i den i Windows-datorn och byt `F:` mot stickans bokstav:
@@ -172,7 +174,7 @@ Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-l
 powershell -ExecutionPolicy Bypass -File scripts\paketera-windows.ps1 -Sticka F:
 ```
 
-Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite` på stickan. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
+Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite-007` på stickan. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
 
 - Kör `max-lite sticka` igen för att uppdatera. Stickans samtal, minne och dokument rörs inte.
 - Stickan har egna enheter och egna data. Inget synkas med installationen.

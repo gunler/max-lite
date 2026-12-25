@@ -26,7 +26,7 @@ function Invoke-Step([string]$What, [scriptblock]$Command) {
 }
 
 if ($Sticka) {
-    $stick = Join-Path ($Sticka.TrimEnd('\') + '\') 'MAX-Lite'
+    $stick = Join-Path ($Sticka.TrimEnd('\') + '\') 'MAX-Lite-007'
     if (-not (Test-Path "$stick\modeller")) { throw "Hittar inte $stick\modeller. Gör stickan på din Jetson först: max-lite sticka" }
 }
 

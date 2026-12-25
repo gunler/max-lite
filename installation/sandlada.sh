@@ -107,9 +107,9 @@ box_remove() {
 # From the USB stick: the same walls, but only in /run, which is empty after a restart. The
 # user is only there too. DynamicUser would be simpler, but it shows the real root again.
 BOX_STICK_UNITS=/run/systemd/system
-BOX_STICK_PATH=/run/max-lite-sticka.sock
-BOX_STICK_RUNNER=/run/max-lite-sticka-runner.py
-BOX_STICK_USER=max-lite-sticka
+BOX_STICK_PATH=/run/max-lite-007-sticka.sock
+BOX_STICK_RUNNER=/run/max-lite-007-sticka-runner.py
+BOX_STICK_USER=max-lite-007-sticka
 BOX_STICK_USERS=/run/userdb
 
 box_stick_service() {
@@ -139,16 +139,16 @@ box_stick_on() {
   box_stick_user || return 1
   sudo install -m 644 "$APP/bibliotek/max_lite/runner.py" "$BOX_STICK_RUNNER" || return 1
   sudo mkdir -p "$BOX_STICK_UNITS" || return 1
-  box_stick_service | sudo tee "$BOX_STICK_UNITS/max-lite-sticka@.service" >/dev/null || return 1
+  box_stick_service | sudo tee "$BOX_STICK_UNITS/max-lite-007-sticka@.service" >/dev/null || return 1
   box_socket | sed "s|^ListenStream=.*|ListenStream=$BOX_STICK_PATH|" |
-    sudo tee "$BOX_STICK_UNITS/max-lite-sticka.socket" >/dev/null || return 1
-  sudo systemctl daemon-reload && sudo systemctl restart max-lite-sticka.socket
+    sudo tee "$BOX_STICK_UNITS/max-lite-007-sticka.socket" >/dev/null || return 1
+  sudo systemctl daemon-reload && sudo systemctl restart max-lite-007-sticka.socket
 }
 
 box_stick_off() {
-  sudo systemctl stop max-lite-sticka.socket || true
+  sudo systemctl stop max-lite-007-sticka.socket || true
   sudo find "$BOX_STICK_USERS" -maxdepth 1 -type l -lname "$BOX_STICK_USER.*" -delete || true
-  sudo rm -f -- "$BOX_STICK_UNITS/max-lite-sticka.socket" "$BOX_STICK_UNITS/max-lite-sticka@.service" \
+  sudo rm -f -- "$BOX_STICK_UNITS/max-lite-007-sticka.socket" "$BOX_STICK_UNITS/max-lite-007-sticka@.service" \
     "$BOX_STICK_RUNNER" "$BOX_STICK_USERS/$BOX_STICK_USER.user" "$BOX_STICK_USERS/$BOX_STICK_USER.group"
   sudo systemctl daemon-reload
 }

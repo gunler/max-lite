@@ -1,5 +1,5 @@
 ﻿<#
-Builds dist-installer\MAX-Lite-sticka.exe, which makes a USB stick on any computer with Windows.
+Builds dist-installer\MAX-Lite-007-sticka.exe, which makes a USB stick on any computer with Windows.
 Uses the compiler that is part of Windows, so nothing has to be installed.
   powershell -ExecutionPolicy Bypass -File scripts\paketera-installer.ps1
 #>
@@ -42,12 +42,12 @@ $models = foreach ($name in 'SEARCH', 'VISION', 'MODEL') {
 
 $version = [regex]::Match([IO.File]::ReadAllText("$root\backend\src\max_lite\__init__.py"), '__version__ = "([\d.]+)"').Groups[1].Value
 [IO.File]::WriteAllText("$work\version.cs", @"
-[assembly: System.Reflection.AssemblyTitle("MAX Lite - skapa USB-sticka")]
-[assembly: System.Reflection.AssemblyProduct("MAX Lite")]
+[assembly: System.Reflection.AssemblyTitle("MAX Lite 007 - skapa USB-sticka")]
+[assembly: System.Reflection.AssemblyProduct("MAX Lite 007")]
 [assembly: System.Reflection.AssemblyVersion("$version.0")]
 [assembly: System.Reflection.AssemblyFileVersion("$version.0")]
 "@)
-$exe = Join-Path $out 'MAX-Lite-sticka.exe'
+$exe = Join-Path $out 'MAX-Lite-007-sticka.exe'
 Invoke-Step 'Bygger' {
     & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /warnaserror+ "/out:$exe" `
         "/win32icon:$source\ikon.ico" "/win32manifest:$source\Skapa-sticka.manifest" `
@@ -57,5 +57,5 @@ Invoke-Step 'Bygger' {
 }
 Remove-Item $work -Recurse -Force
 $sum = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-Write-Host "Klart: dist-installer\MAX-Lite-sticka.exe $version ($([math]::Round((Get-Item $exe).Length / 1MB)) MB)"
+Write-Host "Klart: dist-installer\MAX-Lite-007-sticka.exe $version ($([math]::Round((Get-Item $exe).Length / 1MB)) MB)"
 Write-Host "SHA-256: $sum"

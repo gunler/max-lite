@@ -1,5 +1,5 @@
-MAX Lite på USB-sticka
-======================
+MAX Lite 007 på USB-sticka
+==========================
 
 Inget installeras på datorn. Program, modeller, samtal, minne och dokument
 ligger på stickan.
@@ -12,12 +12,18 @@ STARTA PÅ JETSON (JetPack 7, 8 GB minne)
 4. Öppna adressen som visas och skriv in engångskoden.
 
 STARTA PÅ WINDOWS (10 eller 11, minst 8 GB minne, helst 16)
-1. Sätt i stickan och öppna mappen MAX-Lite.
+1. Sätt i stickan och öppna mappen MAX-Lite-007.
 2. Dubbelklicka på Starta-Windows.
 3. Webbläsaren öppnas när allt är klart. Skriv in engångskoden från fönstret.
 Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn.
 Bara den här datorn når MAX Lite. Ska mobilen också göra det, starta från en
 terminal med: Starta-Windows.cmd --natverk
+
+TILLSAMMANS MED DEN VANLIGA MAX LITE
+Den vanliga ligger i mappen MAX-Lite, och 007 i MAX-Lite-007. De har egna
+samtal, minnen, dokument och lösenord, och märker inte av varandra.
+På Windows kan båda vara igång samtidigt om minnet räcker, cirka 5 GB var.
+På Jetson får bara en i taget plats. Stoppa den ena innan du startar den andra.
 
 STOPPA
 Tryck Ctrl+C i fönstret. Vänta på "Stoppat" och mata sedan ut stickan.

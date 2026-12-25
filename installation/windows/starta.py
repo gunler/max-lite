@@ -27,11 +27,12 @@ ENGINE = HERE / "motor"
 MODELS = STICK / "modeller"
 DATA = STICK / "data"
 LOGS = STICK / "loggar"
+#: Not those of the ordinary MAX Lite (8760, 18760, 18761), so both can run at once.
 #: Not 8080, where llama.cpp has its own page and a browser may remember that one.
-PORT, CHAT_PORT, SEARCH_PORT = 8760, 18760, 18761
+PORT, CHAT_PORT, SEARCH_PORT = 8767, 18770, 18771
 START_S = 900
 #: Code from the answers runs here, on the disk of the computer. Gone when we stop.
-BOX = Path(tempfile.gettempdir(), "max-lite-sticka-sandlada")
+BOX = Path(tempfile.gettempdir(), "max-lite-007-sticka-sandlada")
 LOW_MEMORY_MB = 5_000
 #: Others on the network can reach it with this. Windows then asks about the firewall.
 NETWORK = "--natverk" in sys.argv
@@ -211,7 +212,7 @@ def run(runner: Runner) -> None:
             raise Stop(f"Modellen {name} saknas i {MODELS}.")
     for port in (PORT, CHAT_PORT, SEARCH_PORT):
         if taken(port):
-            raise Stop(f"Port {port} används redan. Är MAX Lite redan igång?")
+            raise Stop(f"Port {port} används redan. Är MAX Lite 007 redan igång?")
     try:
         DATA.mkdir(exist_ok=True)
         LOGS.mkdir(exist_ok=True)
@@ -236,7 +237,7 @@ def run(runner: Runner) -> None:
         "MAX_LITE_SEARCH_URL": f"http://127.0.0.1:{SEARCH_PORT}",
         "MAX_LITE_JOURNAL": "DELETE",
         "MAX_LITE_SANDBOX": str(BOX),
-        "MAX_LITE_COOKIE": "max_lite_sticka",
+        "MAX_LITE_COOKIE": "max_lite_007_sticka",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONUTF8": "1",
     }
@@ -289,7 +290,7 @@ def run(runner: Runner) -> None:
         print("Sandlådan klarade inte provet, så kod går inte att köra. Allt annat fungerar.")
         print(f"Se {LOGS / 'sandlada'}.txt")
 
-    print(f"\nMAX Lite är igång från stickan ({time.monotonic() - begun:.0f} s). Öppna:")
+    print(f"\nMAX Lite 007 är igång från stickan ({time.monotonic() - begun:.0f} s). Öppna:")
     for address in addresses():
         print(f"  {address}")
     print()
@@ -308,7 +309,7 @@ def run(runner: Runner) -> None:
 
 def main() -> int:
     os.chdir(os.environ.get("SystemRoot", "C:\\"))  # so the stick can be ejected
-    kernel32.SetConsoleTitleW("MAX Lite")
+    kernel32.SetConsoleTitleW("MAX Lite 007")
     # Closing with Ctrl+Break should be as gentle as with Ctrl+C.
     signal.signal(signal.SIGBREAK, signal.default_int_handler)
     runner, code = None, 0
