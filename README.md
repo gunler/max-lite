@@ -9,7 +9,7 @@
 Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [007](#max-lite-007) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Android](https://github.com/gunler/max-lite/releases/tag/v1.3.0-android) · [007](#max-lite-007) · [Kravspec](SPEC.md)
 
 <a href="docs/film/max-lite.mp4"><img src="docs/film/max-lite.gif" width="640" alt="Klipp ur reklamfilmen för MAX Lite"></a>
 
@@ -33,6 +33,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 | **Kod i sandlåda** | Python körs utan nätverk och utan dina filer, och bara när du trycker på **Kör** |
 | **Bakgrundsjobb** | Sammanfattar långa dokument medan du chattar vidare |
 | **USB-sticka** | Samma assistent på Jetson eller Windows, utan att något installeras |
+| **Android** | [Appen för Android](https://github.com/gunler/max-lite/releases/tag/v1.3.0-android) kör allt på telefonen, utan Jetson. Chatt, minne, webb och mail finns med, men inte bilder, dokument och kod än |
 | **Säkerhetskopia** | Ett kommando sparar allt i en fil, ett annat hämtar tillbaka det |
 
 ## Så ser den ut
