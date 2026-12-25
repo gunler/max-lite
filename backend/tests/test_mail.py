@@ -4,6 +4,7 @@ import smtplib
 import time
 import zipfile
 from email.message import EmailMessage
+from types import MappingProxyType
 
 import pytest
 
@@ -304,6 +305,11 @@ def test_the_answer_from_the_model(fills, said, sorted_as):
 
 class Smtp:
     """As much of smtplib as is used."""
+
+    esmtp_features = MappingProxyType({})
+
+    def ehlo(self):
+        pass
 
     def __init__(self):
         self.sent = []

@@ -144,7 +144,7 @@ def open_outbox(server: Server, address: str, key: Key) -> smtplib.SMTP:
             con.ehlo()
             con.auth("XOAUTH2", _bearer(who, key))
         else:
-            con.login(who, key.secret)
+            _log_in(con, who, key.secret)
     except smtplib.SMTPAuthenticationError as err:
         close_outbox(con)
         raise Problem(_refused(server, sending=True)) from err
@@ -152,6 +152,27 @@ def open_outbox(server: Server, address: str, key: Key) -> smtplib.SMTP:
         close_outbox(con)
         raise Problem(f"Kontakten med {server.name} bröts vid inloggningen.") from err
     return con
+
+
+def _log_in(con: smtplib.SMTP, who: str, password: str) -> None:
+    """As smtplib does it, but a no is still a no when the server then hangs up, as Gmail does."""
+    con.ehlo()
+    offered = con.esmtp_features.get("auth", "").upper().split()
+    refused: smtplib.SMTPAuthenticationError | None = None
+    con.user, con.password = who, password
+    for way in ("PLAIN", "LOGIN"):
+        if way not in offered:
+            continue
+        try:
+            con.auth(way, getattr(con, f"auth_{way.lower()}"))
+            return
+        except smtplib.SMTPAuthenticationError as err:
+            refused = err
+        except (OSError, smtplib.SMTPException) as err:
+            raise refused or err from err
+    if refused:
+        raise refused
+    con.login(who, password)  # something older, or it says that there is no way in
 
 
 def close_outbox(con: smtplib.SMTP | None) -> None:

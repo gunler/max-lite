@@ -1,13 +1,15 @@
 import imaplib
 import json
 import smtplib
+import socketserver
 import ssl
+import threading
 import time
 
 import pytest
 from test_mail import ANSWER, Gmail, Smtp, fills, letter, until  # noqa: F401
 
-from max_lite import config, db, mail, microsoft
+from max_lite import config, db, mail, mailserver, microsoft
 
 APP = "00001111-aaaa-2222-bbbb-3333cccc4444"
 OWN = {"imap": "imap.exempel.se", "smtp": "smtp.exempel.se", "smtp_port": 587, "login": "per"}
@@ -55,9 +57,6 @@ class Out(Smtp):
         self.steps.append("login")
         super().login(address, password)
 
-    def ehlo(self):
-        pass
-
     def auth(self, way, answer):
         self.steps.append("login")
         self.logins.append((way, answer()))
@@ -103,6 +102,43 @@ def test_no_password_is_sent_without_tls(client, imap, out):
     assert not out.logins
     assert client.get("/api/mail").json()["account"] is None
     assert not (config.DATA / mail.SECRET).exists()
+
+
+def talk(takes, hangs_up):
+    """A real server on this computer, which says what it takes. Returns how the login went."""
+
+    class Talk(socketserver.StreamRequestHandler):
+        def handle(self):
+            self.wfile.write(b"220 hej\r\n")
+            tries = 0
+            while line := self.rfile.readline().upper():
+                if line.startswith(b"EHLO"):
+                    self.wfile.write(b"250-hej\r\n250 AUTH LOGIN PLAIN\r\n")
+                elif line.startswith(b"AUTH"):
+                    tries += 1
+                    if tries == 2 and hangs_up:
+                        return
+                    if line.startswith(b"AUTH LOGIN") and takes == "LOGIN":
+                        self.wfile.write(b"334 UGFzc3dvcmQ6\r\n")
+                        self.rfile.readline()
+                        self.wfile.write(b"235 ja\r\n")
+                    else:
+                        self.wfile.write(b"535 nej\r\n")
+
+    with socketserver.TCPServer(("127.0.0.1", 0), Talk) as server:
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        with smtplib.SMTP(*server.server_address, local_hostname="localhost", timeout=5) as con:
+            mailserver._log_in(con, "per", "fel")
+
+
+@pytest.mark.parametrize("hangs_up", [True, False])
+def test_a_refused_password_is_not_called_a_lost_connection(hangs_up):
+    with pytest.raises(smtplib.SMTPAuthenticationError):
+        talk(None, hangs_up)
+
+
+def test_a_server_that_only_takes_the_other_way_works():
+    talk("LOGIN", False)
 
 
 def test_a_false_certificate_is_refused(client, imap, out):
