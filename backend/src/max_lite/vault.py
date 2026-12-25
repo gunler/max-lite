@@ -182,6 +182,34 @@ def copy_plain(origin: Path) -> None:
     fresh.rename(config.DATA)
 
 
+def copy_out(target: Path) -> None:
+    """The data on the stick as an installation wants it: without a password, and without the
+    devices, which are paired again. Nothing on the stick is changed. take_key() comes first."""
+    if (target / DATABASE).exists() or (target / LOCK).exists():
+        raise Problem(f"Det finns redan samtal i {target}.")
+    if not (config.DATA / DATABASE).is_file():
+        raise Problem("Det finns inget att kopiera på stickan.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.TemporaryDirectory(prefix="data-ny-", dir=target.parent) as work:
+            fresh, plain = Path(work, "data"), Path(work, DATABASE)
+            fresh.mkdir(mode=0o700)
+            if _key is None:
+                plain = config.DATA / DATABASE
+            else:
+                _decrypt_database(config.DATA / DATABASE, plain, _database_key(_key))
+            backup.snapshot(plain, fresh / DATABASE)
+            for folder in FOLDERS:
+                for file in (config.DATA / folder).glob("*.*"):
+                    (fresh / folder).mkdir(exist_ok=True)
+                    (fresh / folder / file.name).write_bytes(read(file))
+            if target.exists():
+                target.rmdir()  # only an empty one
+            fresh.rename(target)
+    except (OSError, sqlite3.Error, _cipher().Error) as err:
+        raise Problem(f"Det gick inte att kopiera från stickan: {err}") from err
+
+
 def recover() -> None:
     """Finishes what was cut off in protect(), if the stick was pulled out then."""
     fresh, plain = _beside()
@@ -230,6 +258,17 @@ def _copy(origin: Path, database: Path, target: Path, key: bytes | None) -> None
             copy.write_bytes(raw if key is None else _seal(key, raw))
             if key is not None and _unseal(key, copy.read_bytes()) != raw:
                 raise OSError("stickan läser inte det som skrevs")
+
+
+def _decrypt_database(database: Path, target: Path, key: str) -> None:
+    with closing(_cipher().connect(database)) as con:
+        con.execute(f'PRAGMA key = "{key}"')
+        (version,) = con.execute("PRAGMA user_version").fetchone()
+        con.execute("ATTACH DATABASE ? AS plain KEY ''", (str(target),))
+        con.execute("SELECT sqlcipher_export('plain')").fetchall()
+        con.execute(f"PRAGMA plain.user_version = {version}")
+        con.commit()
+        con.execute("DETACH DATABASE plain")
 
 
 def _encrypt_database(database: Path, target: Path, key: str) -> None:

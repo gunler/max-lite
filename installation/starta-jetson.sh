@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs MAX Lite from the USB stick on a Jetson. Nothing is installed: it runs as long as
-# this window is open, and everything it saves is on the stick.
-#   bash starta-jetson.sh [--utan-kod] [--byt-losenord]
+# Runs MAX Lite from the USB stick on a Jetson, or installs it there. When it runs from the
+# stick nothing is installed: it runs as long as this window is open, and everything it saves
+# is on the stick.
+#   bash starta-jetson.sh [--installera | [--kor] [--utan-kod] [--byt-losenord]]
 set -euo pipefail
 STICK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$STICK/program/gemensamt.sh"
@@ -17,10 +18,38 @@ cd /
 [ "$(uname -m)" = aarch64 ] && [ -f /etc/nv_tegra_release ] || die "Det här startar bara på en Jetson."
 python3 -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null ||
   die "Python 3.12 behövs. Det följer med JetPack 7."
+
+choice=1
+if [ "$*" = --installera ]; then
+  choice=2
+elif [ $# -eq 0 ]; then
+  say "$NAME $(PYTHONPATH="$APP/bibliotek" PYTHONDONTWRITEBYTECODE=1 python3 -m max_lite version)" ; say ""
+  say "  1. Kör från stickan. Inget installeras, och allt sparas på stickan."
+  if [ -d "$HOME_DIR/app" ]; then
+    say "  2. Uppdatera $NAME som är installerad på den här datorn. Samtalen där är orörda."
+  else
+    say "  2. Installera på den här datorn. Sedan behövs inte stickan, och den startar av sig själv."
+  fi
+  say ""
+  read -rp "Välj 1 eller 2 (Enter = 1): " choice || choice=1
+fi
+case "$choice" in
+  1 | "") ;;
+  2) exec bash "$APP/installera.sh" ;;
+  *) die "Svara 1 eller 2. Inget har ändrats." ;;
+esac
+
 taken() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+for port in $OTHER_PORTS; do
+  if taken "$port"; then
+    die "$OTHER_NAME är igång (port $port), och båda får inte plats i minnet.
+Är den installerad, kör: $OTHER_ID stoppa   Körs den från stickan, tryck Ctrl+C i dess fönster."
+  fi
+done
 for port in "$PORT" "$MODEL_PORT" "$SEARCH_PORT"; do
   if taken "$port"; then
-    die "Port $port används redan. Är MAX Lite installerat här? Kör först: max-lite stoppa"
+    die "Port $port används redan. Är $NAME redan igång?
+Är den installerad, kör: $ID stoppa"
   fi
 done
 free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
@@ -51,7 +80,7 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM HUP
 
-export MAX_LITE_DATA="$DATA" MAX_LITE_PORT="$PORT" MAX_LITE_JOURNAL=DELETE MAX_LITE_COOKIE=max_lite_sticka
+export MAX_LITE_DATA="$DATA" MAX_LITE_PORT="$PORT" MAX_LITE_JOURNAL=DELETE MAX_LITE_COOKIE="${COOKIE}_sticka"
 export MAX_LITE_SANDBOX="$BOX_STICK_PATH" MAX_LITE_LLM_URL="http://127.0.0.1:$MODEL_PORT"
 export MAX_LITE_SEARCH_URL="http://127.0.0.1:$SEARCH_PORT"
 export PYTHONPATH="$APP/bibliotek" PYTHONDONTWRITEBYTECODE=1
@@ -106,7 +135,7 @@ for url in "http://127.0.0.1:$PORT/api/health" "http://127.0.0.1:$SEARCH_PORT/he
   done
 done
 
-say "" ; say "MAX Lite är igång från stickan ($((SECONDS - begun)) s). Öppna någon av adresserna:"
+say "" ; say "$NAME är igång från stickan ($((SECONDS - begun)) s). Öppna någon av adresserna:"
 addresses
 say ""
 python3 -m max_lite kod <<< "$key"

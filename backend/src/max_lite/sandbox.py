@@ -53,7 +53,7 @@ async def run(code: str, seconds: float = config.RUN_SECONDS) -> Row:
     except TimeoutError:
         return _broken(seconds)
     except OSError as err:
-        raise Unavailable("Sandlådan svarar inte. Se: max-lite logg") from err
+        raise Unavailable("Sandlådan svarar inte. Se programmets logg.") from err
     try:
         answer = json.loads(raw)
         return {

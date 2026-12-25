@@ -25,8 +25,14 @@ function Invoke-Step([string]$What, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { throw "$What misslyckades (kod $LASTEXITCODE)." }
 }
 
+# The same names and models as on the Jetson.
+$values = @{}
+foreach ($line in [IO.File]::ReadAllLines("$root\installation\variant.sh") + [IO.File]::ReadAllLines("$root\installation\gemensamt.sh")) {
+    if ($line -match '^([A-Z_]+)="?([^"$]+)"?$') { $values[$Matches[1]] = $Matches[2] }
+}
+
 if ($Sticka) {
-    $stick = Join-Path ($Sticka.TrimEnd('\') + '\') 'MAX-Lite'
+    $stick = Join-Path ($Sticka.TrimEnd('\') + '\') $values.FOLDER
     if (-not (Test-Path "$stick\modeller")) { throw "Hittar inte $stick\modeller. Gör stickan på din Jetson först: max-lite sticka" }
 }
 
@@ -87,13 +93,11 @@ try {
 Copy-Item "$root\backend\src\max_lite" "$new\bibliotek" -Recurse
 Get-ChildItem $new -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
 
-# The same models as on the Jetson.
-$names = @{}
-foreach ($line in Get-Content "$root\installation\gemensamt.sh") {
-    if ($line -match '^(MODEL|VISION|SEARCH)=(\S+\.gguf)$') { $names[$Matches[1]] = $Matches[2] }
-}
-$json = @{ chat = $names.MODEL; vision = $names.VISION; search = $names.SEARCH } | ConvertTo-Json
+$json = @{ chat = $values.MODEL; vision = $values.VISION; search = $values.SEARCH } | ConvertTo-Json
 [IO.File]::WriteAllText("$new\modeller.json", $json)
+$ports = [int]$values.WINDOWS_PORT, [int]$values.WINDOWS_MODEL_PORT, [int]$values.WINDOWS_SEARCH_PORT
+$json = @{ name = $values.NAME; id = $values.ID; ports = $ports } | ConvertTo-Json
+[IO.File]::WriteAllText("$new\variant.json", $json)
 Copy-Item "$root\installation\windows\starta.py" $new
 Copy-Item "$root\installation\windows\Starta-Windows.cmd", "$root\installation\LAS-MIG.txt" $out
 Invoke-Step 'Licenser' { & "$new\python\python.exe" "$PSScriptRoot\licenser.py" $new "$out\LICENSER.txt" }
