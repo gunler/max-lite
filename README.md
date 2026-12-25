@@ -2,18 +2,32 @@
 
 <img src="frontend/public/ikon.svg" width="96" alt="">
 
-# MAX Lite
+# MAX Lite 007
 
-**En personlig assistent som bor hemma hos dig, på en Jetson Orin Nano.**
+**Din egen hemliga agent, på en Jetson Orin Nano eller en USB-sticka.**
 
-Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
+Samma assistent som [MAX Lite](https://github.com/gunler/max-lite), med en ocensurerad modell och i förklädnad.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
 [Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
 
-<img src="docs/bilder/chatt.png" width="860" alt="MAX Lite svarar på en fråga om ett dokument och visar källorna under svaret">
+<img src="docs/bilder/chatt.png" width="860" alt="MAX 007 i hatt, solglasögon och trenchcoat svarar på en fråga om ett dokument och visar källorna under svaret">
 
 </div>
+
+## Vad som skiljer den från MAX Lite
+
+| | MAX Lite | MAX Lite 007 |
+|---|---|---|
+| **Modell** | Nemotron 3.5 Bolt E2B | Gemma 4 E2B, ocensurerad |
+| **Utseende** | Sjömän och andra figurer, ljust och mörkt | Spioner i förklädnad, bara mörkt |
+| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | Byggs från den här grenen |
+| **Kommando på Jetson** | `max-lite` | `max-lite-007` |
+
+> [!WARNING]
+> Modellen avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga, farliga eller helt fel. Du ansvarar själv för hur du använder dem, och 007 passar inte för barn.
+
+Funktionerna är desamma, och de två kan ligga bredvid varandra på samma sticka och samma Jetson.
 
 ## Vad den kan
 
@@ -35,16 +49,16 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/bilder/kod.png" alt="Ett svar med ett kodblock i ljust läge"><br><b>Kod</b> att kopiera eller ladda ner</td>
-    <td width="50%"><img src="docs/bilder/anpassa.png" alt="Panelen Anpassa med namn, färg och accessoar"><br><b>Anpassa</b> namn, färg, accessoar och ton</td>
+    <td width="50%"><img src="docs/bilder/kod.png" alt="Ett svar med ett kodblock som krypterar ett meddelande"><br><b>Kod</b> att kopiera eller ladda ner</td>
+    <td width="50%"><img src="docs/bilder/anpassa.png" alt="Panelen Anpassa med namn, färg och förklädnad"><br><b>Anpassa</b> namn, färg, förklädnad och ton</td>
   </tr>
   <tr>
     <td><img src="docs/bilder/dokument.png" alt="Dokumentbiblioteket"><br><b>Dokument</b> att fråga om eller sammanfatta</td>
-    <td align="center"><img src="docs/bilder/mobil-ljus.png" width="50%" alt="MAX Lite i mobilen"><br><b>Mobilen</b> med samma samtal och minne</td>
+    <td align="center"><img src="docs/bilder/mobil.png" width="50%" alt="MAX 007 i mobilen"><br><b>Mobilen</b> med samma samtal och minne</td>
   </tr>
 </table>
 
-<sub>Bilderna är tagna på en Windows-dator med påhittade data. Svaren kommer från den större modellen Nemotron 3.5 Bolt E4B. På Jetson används E2B, så svaren där kan bli annorlunda.</sub>
+<sub>Bilderna är tagna på en Windows-dator med påhittade data. Svaren kommer från samma modell som på Jetson.</sub>
 
 ## Så hänger det ihop
 
@@ -52,7 +66,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 flowchart LR
     enhet["Dator eller mobil"] -->|"hemnätverket"| app
     subgraph jetson["Jetson Orin Nano, 8 GB"]
-        app["MAX Lite<br>FastAPI och React"] --> data[("SQLite<br>samtal, minne, dokument")]
+        app["MAX Lite 007<br>FastAPI och React"] --> data[("SQLite<br>samtal, minne, dokument")]
         app -->|"bara 127.0.0.1"| chatt["Gemma 4 E2B, ocensurerad<br>chatt och bilder"]
         app -->|"bara 127.0.0.1"| sok["BGE-M3<br>dokumentsökning"]
         app -->|"socket"| lada["Sandlåda<br>inget nätverk, inga filer"]
