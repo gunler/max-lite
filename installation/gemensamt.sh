@@ -13,17 +13,18 @@ PORT=8080
 MODEL_PORT=8100
 SEARCH_PORT=8101
 
-# Exactly what the tests on the Jetson were run with.
+# The engine and the search model are what the tests on the Jetson were run with. The chat model
+# is uncensored, only on this branch, and not yet tried on the Jetson.
 IMAGE=ghcr.io/nvidia-ai-iot/llama_cpp@sha256:8b50673e377e1e78feb850dcab77ab54029f5f1f1a7b715e29526ab37b65d6ec
-MODEL=Nemotron-3.5-Bolt-E2B-Q4_K_M.gguf
-MODEL_URL=https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB/resolve/2d9e14bfc11f514814d65fd3c1f7126ded6cc524/$MODEL
-MODEL_SHA=ca72b685d193c997f7a118aa00d95bf82b6ca69de7b91e540b4b602ac570c014
-MODEL_BYTES=4094252352
+MODEL=gemma-4-E2B-it-ultra-uncensored-heretic-Q4_K_M.gguf
+MODEL_URL=https://huggingface.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic-GGUF/resolve/e16997210b96c34c4dbd61a452765819db5f0c0e/$MODEL
+MODEL_SHA=b458a896b652de933a587a660c21a4b2516f936934db328ae44bbad7a4518ac5
+MODEL_BYTES=3427879136
 # Lets the model see pictures.
-VISION=NVIDIA-Nemotron-3.5-Bolt-E2B-BF16.mmproj-Q8_0.gguf
-VISION_URL=https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF/resolve/97ac11af5611b2887ff5cb69b725bd2f241eb252/$VISION
-VISION_SHA=0d31b023dfcd616828fc0910f2c8caafa9e57ef526884a2218873052885ee6ba
-VISION_BYTES=557369088
+VISION=gemma-4-E2B-it-mmproj-BF16.gguf
+VISION_URL=https://huggingface.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic-GGUF/resolve/e16997210b96c34c4dbd61a452765819db5f0c0e/$VISION
+VISION_SHA=d460bb51ce5115232a723a7366694c8ee70d8aa8f60159d182a1da0777d10db3
+VISION_BYTES=986833408
 # Finds the right passage in the documents.
 SEARCH=bge-m3-Q4_K_M.gguf
 SEARCH_URL=https://huggingface.co/gpustack/bge-m3-GGUF/resolve/2d48f1737679ad900d5c26c5aad5410e9c70fdca/$SEARCH

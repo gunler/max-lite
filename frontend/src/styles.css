@@ -1,21 +1,22 @@
-/* MaX colours: navy with gold. Light and dark follow the device. */
+/* Incognito: a dark street, a coat and a manila folder. Always dark, whatever the device says. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#f5f7fa, #0a1424);
-  --raised: light-dark(#ffffff, #12213a);
-  --sunken: light-dark(#e9eef5, #0d1a2e);
-  --fg: light-dark(#0b1f3a, #e8edf6);
-  --muted: light-dark(#51607a, #9aa8c0);
-  --border: light-dark(#d4dbe6, #24385a);
-  --accent: light-dark(#1d4c86, #e3c766);
-  --on-accent: light-dark(#ffffff, #0b1f3a);
-  --mine: light-dark(#dfe9f6, #1b355c);
-  --error: light-dark(#b3261e, #ff9c93);
+  color-scheme: dark;
+  --bg: #101114;
+  --raised: #1b1d22;
+  --sunken: #16171b;
+  --fg: #ece9e1;
+  --muted: #a0a3ab;
+  --border: #33363e;
+  --accent: #d9c69a;
+  --on-accent: #17150f;
+  --mine: #2a2d35;
+  --error: #ff8f87;
   /* Used by the figure. */
-  --state-working-glow: rgb(59 130 246 / 35%);
-  --state-waiting-glow: rgb(245 165 36 / 40%);
+  --state-working-glow: rgb(93 255 155 / 24%);
+  --state-waiting-glow: rgb(245 165 36 / 38%);
   --t-med: 240ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --typed: 'Courier New', 'Liberation Mono', 'DejaVu Sans Mono', monospace;
   font: 16px/1.55 system-ui, 'Segoe UI', sans-serif;
 }
 
@@ -23,6 +24,7 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); }
 h1, h2, p { margin: 0; }
+h1, h2, .says { font-family: var(--typed); }
 h1 { font-size: 1.6rem; line-height: 1.25; text-wrap: balance; }
 h2 { font-size: 1.15rem; }
 small { font-size: 0.8rem; }
@@ -56,6 +58,7 @@ input {
 
 /* ---------- Pairing ---------- */
 .pair {
+  position: relative;
   min-height: 100%;
   max-width: 420px;
   margin: 0 auto;
@@ -99,7 +102,9 @@ input {
 }
 .top { display: flex; justify-content: space-between; padding: 10px 12px; }
 .stage { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 16px; text-align: center; }
-.says strong { margin-right: 4px; color: var(--fg); }
+/* A street lamp over the figure. */
+.stage, .pair { background: radial-gradient(ellipse 70% 60% at 50% 42%, rgb(217 198 154 / 11%), transparent 72%); }
+.says strong { margin-right: 4px; padding: 1px 7px; background: #000; color: var(--fg); }
 .says { min-height: 1.5em; margin-top: 14px; color: var(--muted); }
 .chat { min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 780px; margin: 0 auto; padding: 0 12px 12px; }
 .log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 8px 4px 16px; overscroll-behavior: contain; }
@@ -150,7 +155,7 @@ article.user p { white-space: pre-wrap; }
 .chip { display: flex; align-items: center; max-width: 100%; padding-left: 12px; border: 1px solid var(--accent); border-radius: 12px; overflow-wrap: anywhere; }
 .thumb { position: relative; }
 .thumb img { display: block; height: 72px; max-width: 140px; border-radius: 10px; object-fit: cover; }
-.thumb button { position: absolute; top: 3px; right: 3px; width: 28px; min-height: 28px; background: rgb(5 12 24 / 75%); color: #fff; }
+.thumb button { position: absolute; top: 3px; right: 3px; width: 28px; min-height: 28px; background: rgb(0 0 0 / 75%); color: #fff; }
 .add { width: 40px; padding: 0; font-size: 1.3rem; line-height: 1; }
 .dragging .composer { border: 2px dashed var(--accent); }
 
@@ -189,7 +194,7 @@ th, td { padding: 6px 10px; border: 1px solid var(--border); text-align: left; }
 .field input { color: var(--fg); font-size: 1rem; }
 .memories { display: grid; gap: 8px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
 .memory { padding: 6px 0; overflow-wrap: anywhere; }
-.drawer::backdrop { background: rgb(5 12 24 / 50%); }
+.drawer::backdrop { background: rgb(0 0 0 / 60%); }
 .drawer-body { min-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 14px; }
 .drawer header { display: flex; align-items: center; justify-content: space-between; }
 .list { margin: 0; padding: 0; list-style: none; }
@@ -255,20 +260,14 @@ th, td { padding: 6px 10px; border: 1px solid var(--border); text-align: left; }
 }
 
 .mascot .eyes {
-  fill: #0b0d12;
+  fill: #f3ecd9;
 }
 
 .mascot .mouth {
   fill: none;
-  stroke: #0b0d12;
+  stroke: #f3ecd9;
   stroke-width: 2.4;
   stroke-linecap: round;
-}
-
-.mascot .periscope {
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .mascot .halo {

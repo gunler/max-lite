@@ -52,7 +52,7 @@ export function LookFields({ profile, onChange }: { profile: Profile; onChange: 
         onChange={(accent) => onChange({ accent })}
       />
       <Choices
-        legend="Accessoar"
+        legend="Förklädnad"
         className="chips"
         options={(Object.keys(ACCESSORY_NAMES) as AccessoryKind[]).map((value) => ({ value, label: ACCESSORY_NAMES[value] }))}
         value={profile.accessory}

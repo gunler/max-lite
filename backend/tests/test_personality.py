@@ -1,11 +1,13 @@
 """The profile and the memory, through the web and through the model."""
 
+from datetime import date
+
 import pytest
 
-from max_lite import config, memory
+from max_lite import config, memory, profile, prompt
 from max_lite.llm import ModelError
 
-LOOK = {"name": "Bosse", "accent": "#2f6f9f", "accessory": "crown", "tone": "lekfull"}
+LOOK = {"name": "Bosse", "accent": "#2f6f9f", "accessory": "fedora", "tone": "lekfull"}
 
 
 def ask(client, text="Hej", **more):
@@ -133,3 +135,22 @@ def test_forgetting_is_never_only_said(client, says, follow):
 )  # fmt: skip
 def test_only_what_may_be_a_memory_is_looked_at(message, told):
     assert memory.told(message) == told
+
+
+def test_the_open_instruction_is_left_out_when_something_was_found():
+    question = [{"role": "user", "content": "Vad heter borgmästaren?"}]
+    passage = {"name": "a.md", "page": None, "heading": "", "text": "Text."}
+
+    def start(**more):
+        return prompt.build(question, date.today(), profile.get(), [], **more)[0]["content"]
+
+    assert start().startswith(prompt.OPEN)
+    assert prompt.OPEN not in start(passages=[passage])
+    assert prompt.OPEN not in start(last="Mailet och frågan")
+
+
+def test_a_look_from_the_ordinary_max_lite_becomes_a_disguise():
+    profile.save("Bosse", "#c9a227", "sailor-cap", "lekfull")
+    now = profile.get()
+    assert (now["name"], now["tone"], now["chosen"]) == ("Bosse", "lekfull", True)
+    assert (now["accent"], now["accessory"]) == ("#4a505c", "incognito")

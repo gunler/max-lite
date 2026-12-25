@@ -163,9 +163,9 @@ export function Mascot({
     <svg
       ref={root}
       className="mascot"
-      viewBox={`${-RX - 6} ${-RY - 18} ${(RX + 6) * 2} ${RY * 2 + 26}`}
+      viewBox={`${-RX - 6} ${-RY - 26} ${(RX + 6) * 2} ${RY * 2 + 34}`}
       width={size}
-      height={size * ((RY * 2 + 26) / ((RX + 6) * 2))}
+      height={size * ((RY * 2 + 34) / ((RX + 6) * 2))}
       aria-hidden="true"
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
@@ -177,6 +177,9 @@ export function Mascot({
           <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
           <stop offset="1" stopColor="#000000" stopOpacity="0.18" />
         </linearGradient>
+        <clipPath id={`${id}-clip`}>
+          <path d={bodyPath(N, RX, RY)} />
+        </clipPath>
       </defs>
 
       {/* Glöd på golvet. Andas med kroppen. */}
@@ -209,17 +212,11 @@ export function Mascot({
       <g ref={body} className="body">
         {worn?.back}
 
-        {/* Periskopet: den marina detaljen, och vår egen. */}
-        <path
-          className="periscope"
-          d={`M14 ${-RY + 2} L14 ${-RY - 11} L22 ${-RY - 11}`}
-          stroke={accent}
-          fill="none"
-        />
-        <circle cx="23.5" cy={-RY - 11} r="2.6" fill={accent} />
-
         <path d={bodyPath(N, RX, RY)} fill={accent} />
         <path d={bodyPath(N, RX, RY)} fill={`url(#${id}-body)`} />
+
+        {/* Ansiktet ligger i skugga. Bara ögonen och munnen syns. */}
+        <path d={bodyPath(N, 41, 24)} transform="translate(0 -3)" fill="#0b0c0f" fillOpacity="0.88" />
 
         <g className="cheeks" opacity={face.cheeks}>
           <circle cx={-27} cy="7" r="7" fill="#ffffff" opacity="0.22" />
@@ -232,6 +229,16 @@ export function Mascot({
         </g>
 
         {worn?.front}
+
+        {/* Trenchcoaten: rocken, de uppfällda slagen och slipsen. */}
+        <g clipPath={`url(#${id}-clip)`}>
+          <path d="M-52 16Q-26 21 0 40Q26 21 52 16V44H-52Z" fill="#23262d" />
+        </g>
+        <path d="M-3.5 25H3.5L5 38L0 41L-5 38Z" fill="#8f2f35" />
+        <g fill="#343841" stroke="#d9dce3" strokeOpacity="0.32" strokeWidth="1.2" strokeLinejoin="round">
+          <path d="M-54 5Q-40 19 -4 25L-13 41Q-46 42 -52 27Z" />
+          <path d="M54 5Q40 19 4 25L13 41Q46 42 52 27Z" />
+        </g>
 
         {face.mouth !== 'none' && <path className="mouth" d={mouthPath(face.mouth)} />}
       </g>

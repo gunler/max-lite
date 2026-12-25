@@ -11,7 +11,7 @@
  * stället för en ny fil.
  *
  * Allt ritas i kod. Inga bilder, ingen Lottie — formen är vår egen och
- * den marina detaljen (periskopet) är det som skiljer den från
+ * trenchcoaten och ansiktet i skugga är det som skiljer den från
  * förlagan.
  */
 

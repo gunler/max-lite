@@ -53,7 +53,7 @@ flowchart LR
     enhet["Dator eller mobil"] -->|"hemnätverket"| app
     subgraph jetson["Jetson Orin Nano, 8 GB"]
         app["MAX Lite<br>FastAPI och React"] --> data[("SQLite<br>samtal, minne, dokument")]
-        app -->|"bara 127.0.0.1"| chatt["Nemotron 3.5 Bolt E2B<br>chatt och bilder"]
+        app -->|"bara 127.0.0.1"| chatt["Gemma 4 E2B, ocensurerad<br>chatt och bilder"]
         app -->|"bara 127.0.0.1"| sok["BGE-M3<br>dokumentsökning"]
         app -->|"socket"| lada["Sandlåda<br>inget nätverk, inga filer"]
     end
@@ -152,7 +152,7 @@ Stickan kör MAX Lite på en Jetson med JetPack 7, eller en dator med Windows, u
 Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-lite/releases/latest). Den är gjord för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation, administratör eller Jetson.
 
 1. Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT.
-2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna (5,1 GB) hämtas från huggingface.co och kontrolleras. Bryts det fortsätter det där det var nästa gång.
+2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna (4,9 GB) hämtas från huggingface.co och kontrolleras. Bryts det fortsätter det där det var nästa gång.
 3. Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite` på stickan och välj ett lösenord.
 
 - Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite redan där uppdateras det, och samtal och dokument finns kvar.

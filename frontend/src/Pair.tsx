@@ -34,7 +34,7 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
         size={170}
         status={problem ? 'error' : code ? 'listening' : 'resting'}
       />
-      <h1>Hej! Vi har inte setts förut.</h1>
+      <h1>Vi har inte setts förut. Har du koden?</h1>
       <p>
         Skriv engångskoden som visades när MAX Lite startades eller installerades. En ny får du med <code>max-lite kod</code> på din Jetson,
         eller under Enheter på en enhet som redan är kopplad.

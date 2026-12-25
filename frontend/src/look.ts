@@ -3,43 +3,42 @@ import type { AccessoryKind } from './figure/accessories';
 
 /** Shown before the device is paired, and until the real profile has arrived. */
 export const DEFAULT_PROFILE: Profile = {
-  name: 'MAX Lite',
-  accent: '#c9a227',
-  accessory: 'sailor-cap',
+  name: 'MAX 007',
+  accent: '#4a505c',
+  accessory: 'incognito',
   tone: 'varm',
   chosen: true,
 };
 
-/** The colours of the bots in MAX Stabsassistent. */
+/** Coat colours. Muted, so that nobody turns around. */
 export const COLOURS = [
-  ['#c9a227', 'Guld'],
-  ['#2f6f9f', 'Blå'],
-  ['#2f9f94', 'Turkos'],
-  ['#3f8f5f', 'Grön'],
-  ['#9f6f2f', 'Bärnsten'],
-  ['#9f4f6f', 'Rosa'],
-  ['#7a4f9f', 'Lila'],
-  ['#5f6f8f', 'Skiffer'],
+  ['#4a505c', 'Grafit'],
+  ['#a98a5b', 'Trenchcoat'],
+  ['#34507d', 'Midnatt'],
+  ['#7f8a99', 'Dimma'],
+  ['#35705c', 'Flaskgrön'],
+  ['#8d3a47', 'Vinröd'],
+  ['#65487f', 'Plommon'],
+  ['#2f7f86', 'Petrol'],
 ] as const;
 
 export const ACCESSORY_NAMES: Record<AccessoryKind, string> = {
   none: 'Ingen',
-  'sailor-cap': 'Sjömansmössa',
-  'captain-cap': 'Kaptensmössa',
-  'skipper-cap': 'Skepparmössa',
-  'gold-anchor': 'Guldankare',
-  'knit-cap': 'Stickad mössa',
-  'straw-hat': 'Stråhatt',
-  'santa-hat': 'Tomteluva',
-  antenna: 'Antenn',
-  'space-helmet': 'Rymdhjälm',
-  'iron-hat': 'Järnhatt',
-  crown: 'Krona',
+  incognito: 'Inkognito',
+  fedora: 'Filthatt',
+  shades: 'Solglasögon',
+  bowler: 'Plommonstop',
+  'flat-cap': 'Keps',
+  balaclava: 'Rånarluva',
+  'false-moustache': 'Lösmustasch',
+  monocle: 'Monokel',
+  headphones: 'Avlyssning',
+  'night-vision': 'Mörkerkikare',
 };
 
 export const TONES: Record<Profile['tone'], { name: string; sample: string }> = {
-  varm: { name: 'Varm', sample: 'Vad roligt att du frågar! Så här tänker jag.' },
+  varm: { name: 'Varm', sample: 'Bra att du kom till mig. Så här ligger det till.' },
   saklig: { name: 'Saklig', sample: 'Svaret är 42.' },
-  lekfull: { name: 'Lekfull', sample: 'Håll i mössan, nu blir det svar!' },
+  lekfull: { name: 'Lekfull', sample: 'Håll i hatten, nu blir det svar!' },
   larare: { name: 'Lärare', sample: 'Vi tar det steg för steg.' },
 };

@@ -425,6 +425,8 @@ async def sort(mail: db.Row) -> tuple[str, str, str]:
     lines = await _ask(shown + SUM_UP.format(tags=_listed(TAGS), name=name))
     # The names of the lines are often left out, but the order is right.
     tag = _one_of(TAGS, lines[:1])
+    if tag and len(lines) == 1:  # "Ekonomi: Elbolaget ...", both on the same line
+        lines.append(lines[0][len(tag):].lstrip(" *:-"))
     summary = re.sub(r"\s+", " ", " ".join(lines[1:])).strip()[:500]
     if not (summary and tag):
         raise llm.ModelError("Modellen svarade inte som den skulle.")

@@ -285,6 +285,7 @@ def test_the_app_stops_with_the_mailbox(client):
     [
         ("Privat\nAnna undrar.\nHon vill veta.", "Anna undrar. Hon vill veta."),
         ("**Etikett:** Privat\n\n**Sammanfattning:** Anna.", "Anna."),
+        ("Privat: Anna undrar.", "Anna undrar."),
         ("Familj\nAnna.", None),
         ("Privat", None),
         ("", None),

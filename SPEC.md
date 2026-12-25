@@ -31,7 +31,7 @@ utom sökorden när Per själv slår på Webb och, om Per ansluter sin mail, mai
 
 | Uppgift | Val |
 |---|---|
-| Chatt och bilder | Nemotron 3.5 Bolt E2B Q4_K_M med bildtillägg Q8, kontext 36 864 |
+| Chatt och bilder | Gemma 4 E2B ultra-uncensored-heretic (ocensurerad, bara på grenen MAX-Lite-007) Q4_K_M med bildtillägg BF16, kontext 36 864 |
 | Dokumentsökning | BGE-M3 Q4_K_M, kombinerat med nyckelord |
 | Motor | llama.cpp i Docker, låst till den containerversion som provades |
 

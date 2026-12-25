@@ -22,22 +22,22 @@ export type Mood =
   | 'error';
 
 export const MOODS: Record<Mood, { face: FaceName; says: string }> = {
-  waking: { face: 'sleeping', says: 'Vaknar …' },
-  asleep: { face: 'sleeping', says: 'Sover. Modellen svarar inte.' },
-  resting: { face: 'idle', says: 'Redo när du är' },
+  waking: { face: 'sleeping', says: 'Smyger fram …' },
+  asleep: { face: 'sleeping', says: 'Ligger lågt. Modellen svarar inte.' },
+  resting: { face: 'idle', says: 'Redo för uppdrag' },
   listening: { face: 'waving', says: 'Lyssnar' },
   reading: { face: 'working', says: 'Läser' },
   mailing: { face: 'thinking', says: 'Läser mailen' },
-  searching: { face: 'thinking', says: 'Letar i dokumenten' },
-  browsing: { face: 'thinking', says: 'Söker på webben' },
-  looking: { face: 'thinking', says: 'Tittar på bilden' },
+  searching: { face: 'thinking', says: 'Spanar i dokumenten' },
+  browsing: { face: 'thinking', says: 'Spanar på webben' },
+  looking: { face: 'thinking', says: 'Granskar bilden' },
   queued: { face: 'waiting', says: 'Väntar på sin tur' },
   thinking: { face: 'thinking', says: 'Tänker' },
   writing: { face: 'working', says: 'Skriver' },
   running: { face: 'working', says: 'Kör koden' },
-  working: { face: 'working', says: 'Jobbar i bakgrunden' },
-  told: { face: 'done', says: 'Ett jobb är klart!' },
-  done: { face: 'done', says: 'Klar!' },
+  working: { face: 'working', says: 'Jobbar i det fördolda' },
+  told: { face: 'done', says: 'Ett uppdrag är klart!' },
+  done: { face: 'done', says: 'Uppdrag slutfört' },
   error: { face: 'error', says: 'Något gick snett' },
 };
 

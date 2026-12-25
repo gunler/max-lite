@@ -6,8 +6,8 @@ from max_lite import db
 
 Tone = Literal["varm", "saklig", "lekfull", "larare"]
 Accessory = Literal[
-    "none", "gold-anchor", "sailor-cap", "captain-cap", "knit-cap", "santa-hat",
-    "straw-hat", "skipper-cap", "antenna", "space-helmet", "iron-hat", "crown",
+    "none", "incognito", "fedora", "shades", "bowler", "flat-cap", "balaclava",
+    "false-moustache", "monocle", "headphones", "night-vision",
 ]  # fmt: skip
 
 TONES: dict[Tone, str] = {
@@ -21,9 +21,9 @@ TONES: dict[Tone, str] = {
 assert set(TONES) == set(get_args(Tone))
 
 DEFAULT: db.Row = {
-    "name": "MAX Lite",
-    "accent": "#c9a227",
-    "accessory": "sailor-cap",
+    "name": "MAX 007",
+    "accent": "#4a505c",
+    "accessory": "incognito",
     "tone": "varm",
 }
 
@@ -32,6 +32,9 @@ def get() -> db.Row:
     """The choices, or the standard ones. `chosen` is false until the first start is done."""
     with db.connect() as con:
         row = con.execute("SELECT name, accent, accessory, tone FROM profile").fetchone()
+    if row and row["accessory"] not in get_args(Accessory):
+        # Dressed in the ordinary MAX Lite. The name and the tone are kept.
+        row |= {key: DEFAULT[key] for key in ("accent", "accessory")}
     return {**(row or DEFAULT), "chosen": row is not None}
 
 

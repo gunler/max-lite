@@ -139,7 +139,7 @@ export function Drawer({
         </ul>
         {found?.length === 0 && <p className="muted">{search ? 'Inget samtal matchar.' : 'Inga samtal än.'}</p>}
         {open && <Devices />}
-        <p className="muted version">MAX Lite {version}</p>
+        <p className="muted version">MAX Lite 007 · {version}</p>
       </div>
     </dialog>
   );

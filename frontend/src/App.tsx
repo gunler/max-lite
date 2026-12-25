@@ -288,7 +288,7 @@ function Home({
           {mood === 'browsing' && chat.live?.about && ` efter ”${chat.live.about}”`}
           {mood === 'reading' && ` ${shelf.reading?.name}`}
         </p>
-        {empty && <h1>Hej! Vad funderar du på?</h1>}
+        {empty && <h1>Vad är uppdraget?</h1>}
         <Jobs
           work={work}
           onOpen={(done) => {

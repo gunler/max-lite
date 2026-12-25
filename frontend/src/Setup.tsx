@@ -41,16 +41,16 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
         status={problem ? 'error' : step === 2 ? 'done' : step === 0 && name ? 'listening' : 'resting'}
       />
       <h1 aria-live="polite">
-        {step === 0 && 'Hej! Jag är alldeles ny. Vad ska jag heta?'}
-        {step === 1 && `${name}, det gillar jag! Hur ska jag se ut?`}
-        {step === 2 && 'Snyggt! Och hur ska jag låta?'}
+        {step === 0 && 'Ny agent på plats. Vad är mitt kodnamn?'}
+        {step === 1 && `${name}, uppfattat. Vilken förklädnad tar jag?`}
+        {step === 2 && 'Ingen känner igen mig. Hur ska jag låta?'}
       </h1>
       <form onSubmit={next}>
         {step === 0 && (
           <input
             value={draft.name}
             onChange={(event) => change({ name: event.target.value })}
-            placeholder="Till exempel Bosse"
+            placeholder="Till exempel Räven"
             aria-label="Namn"
             maxLength={24}
             autoComplete="off"
