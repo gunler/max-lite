@@ -27,6 +27,10 @@ async function copy(text: string): Promise<boolean> {
 }
 
 function download(text: string, name: string) {
+  if (window.maxLiteAndroid) {
+    window.maxLiteAndroid.save(name, text);
+    return;
+  }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   link.download = name;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Always dark, as the page. -->
+<resources>
+    <color name="bakgrund">#101114</color>
+    <color name="text">#ece9e1</color>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bakgrund</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:colorAccent">#d9c69a</item>
+    </style>
+</resources>

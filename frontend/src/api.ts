@@ -188,7 +188,7 @@ async function call<T>(path: string, method = 'GET', body?: unknown, fileName = 
       }),
     });
   } catch {
-    throw new ApiError(0, 'Når inte MAX Lite. Är din Jetson igång?');
+    throw new ApiError(0, window.maxLiteAndroid ? 'MAX Lite svarar inte. Stäng appen och öppna den igen.' : 'Når inte MAX Lite. Är din Jetson igång?');
   }
   if (res.ok) return (await res.json()) as T;
   if (res.status === 401) onUnpaired.call();
@@ -209,7 +209,7 @@ export const api = {
   retryDocument: (id: string) => call<Document>(`/documents/${id}/retry`, 'POST'),
   addPicture: (file: File) => call<{ id: string }>('/pictures', 'POST', file),
   pair: (code: string, name: string) => call('/pair', 'POST', { code, name }),
-  status: () => call<{ model: 'ready' | 'loading' | 'down'; version: string; sandbox: boolean }>('/status'),
+  status: () => call<{ model: 'ready' | 'loading' | 'down'; version: string; sandbox: boolean; files: boolean; engine: string }>('/status'),
   profile: () => call<Profile>('/profile'),
   saveProfile: ({ name, accent, accessory, tone }: Profile) =>
     call<Profile>('/profile', 'PUT', { name, accent, accessory, tone }),

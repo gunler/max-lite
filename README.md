@@ -198,6 +198,36 @@ Starta med `bash /sökväg/till/stickan/MAX-Lite-007/starta-jetson.sh` och välj
 - Uppdatera stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
 - Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
 
+## Android-telefon
+En app som kör allt på telefonen, utan Jetson. Chatt, minne, bilder, dokument och bakgrundsjobb fungerar utan internet. Det enda som saknas är att köra kod.
+
+Du behöver Android 11 eller nyare, 64-bitars processor, minst 8 GB minne och 6 GB ledigt utrymme. Har telefonen mindre än 12 GB minne kan det bli trångt med bilder och dokument.
+
+1. Bygg appen på Windows-datorn. Den hamnar i `dist-android\MAX-Lite-007.apk`:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\paketera-android.ps1
+   ```
+
+2. Kopiera filen till telefonen, öppna den och tillåt installation från den appen.
+3. Öppna MAX Lite 007 och tryck på **Hämta**. Modellerna är på 4,9 GB, så använd wifi. Bryts hämtningen fortsätter den där den var. Vill du spara utrymme väljer du **Bara chatt** (3,4 GB). Då kan du lägga till bilder och dokument senare, längst ner under **☰**.
+
+Tryck på **+** för att ta ett foto eller välja bilder och dokument.
+
+Första gången mäter appen om processorn eller grafikkretsen är snabbast på din telefon och väljer den. Det tar några minuter. Resultatet står längst ner under **☰**. Den gör om provet när appen eller Android har uppdaterats.
+
+Appen kan ligga bredvid den vanliga MAX Lite, med egna samtal och egen modell. Stäng av den ena innan du startar den andra, för båda får knappast plats i minnet samtidigt.
+
+Stäng av med **Stäng av** i notisen, eller svep bort appen. Då blir minnet ledigt. Samtal och minne finns bara i appen och försvinner om du avinstallerar den.
+
+Bygget kräver Node, uv, JDK 17 eller nyare, Rust med `aarch64-linux-android` och mappen `D:\android-verktyg` (välj en annan med `-Verktyg`) med:
+- `sdk`: Android SDK med `platforms;android-36`, `build-tools;36.0.0` och `ndk;29.0.14206865`
+- `gradle-9.9.4`
+
+Första bygget gör också delarna för grafikkretsen. Det tar några minuter och kräver Visual Studio Build Tools med C++ och CMake.
+
+Appen signeras med `.android\debug.keystore` i din hemmapp. Spara en kopia av den: utan samma nyckel går det inte att uppdatera appen utan att avinstallera den först.
+
 ## Bra att veta
 - Trafiken är okrypterad HTTP. Använd den bara på ett nätverk du litar på.
 - Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite-007/data`.
@@ -249,6 +279,7 @@ bash scripts/prov-uppdatering.sh
 |---|---|
 | `backend/` | Chatt, minne, dokument, jobb och sandlåda |
 | `frontend/` | Webbgränssnittet och figuren |
+| `android/` | Appen för Android |
 | `installation/` | Installation, kommandot `max-lite` och USB-stickan |
 | `scripts/` | Bygger paketen, och prov för Jetson |
 | `testmaterial/` | Påhittade dokument och testfrågor |

@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+// Built by scripts/paketera-android.ps1, which fills app/bygge first.
+def made = file('bygge')
+def emulator = project.hasProperty('emulator')
+
+// The name, the models and what else tells the two MAX Lite apart: locked in one place, the same
+// as for the Jetson and the stick.
+def common = [:]
+['variant.sh', 'gemensamt.sh'].each { name ->
+    file("../../installation/$name").eachLine('UTF-8') { line ->
+        def m = line =~ /^(\w+)="?([^"]+)"?$/
+        if (m) common[m[0][1]] = m[0][2]
+    }
+}
+def models = ['MODEL', 'VISION', 'SEARCH']
+models.each { common["${it}_URL"] = common["${it}_URL"]?.replace('$' + it, common[it] ?: '') }
+def needed = ['NAME', 'ANDROID_ID', 'ANDROID_PORT'] + models.collectMany { [it, "${it}_URL", "${it}_SHA", "${it}_BYTES"] }
+needed.each {
+    if (!common[it] || common[it].contains('$')) throw new GradleException("$it is missing in installation")
+}
+def maxLite = (file('../../backend/src/max_lite/__init__.py').getText('UTF-8') =~ /__version__ = "([\d.]+)"/)[0][1]
+def (major, minor, patch) = maxLite.tokenize('.')*.toInteger()
+
+android {
+    namespace = 'se.maxlite'
+    compileSdk = 36
+    ndkVersion = '29.0.14206865'
+
+    defaultConfig {
+        applicationId = common.ANDROID_ID
+        minSdk = 30
+        targetSdk = 36
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = maxLite
+        ndk { abiFilters emulator ? 'x86_64' : 'arm64-v8a' }
+        buildConfigField 'boolean', 'EMULATOR', "$emulator"
+        manifestPlaceholders = [name: common.NAME]
+        buildConfigField 'String', 'NAME', "\"${common.NAME}\""
+        buildConfigField 'int', 'PORT', common.ANDROID_PORT
+        models.each {
+            buildConfigField 'String', it, "\"${common[it]}\""
+            buildConfigField 'String', "${it}_URL", "\"${common["${it}_URL"]}\""
+            buildConfigField 'String', "${it}_SHA", "\"${common["${it}_SHA"]}\""
+            buildConfigField 'long', "${it}_BYTES", "${common["${it}_BYTES"]}L"
+        }
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        // Android only updates an app that is signed with the same key, and this one stays on the
+        // computer (~/.android/debug.keystore). The app is not for the Play store.
+        release { signingConfig = signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    sourceSets { main { jniLibs.srcDirs = ["$made/motor"] } }
+    // llama-server is started as a program, so it has to be a real file on the phone.
+    packaging { jniLibs { useLegacyPackaging = true } }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.12'
+        buildPython project.property('buildPython')
+        extractPackages 'max_lite', 'pypdfium2', 'pypdfium2_raw'
+        pip {
+            options '--find-links', "$made/hjul"
+            install '-r', "$made/krav.txt"
+        }
+    }
+    sourceSets { main { srcDirs = ['src/main/python', "$made/python"] } }
+}

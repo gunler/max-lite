@@ -51,10 +51,12 @@ const NOTES = {
 } as const;
 
 function useModel() {
-  const [now, setNow] = useState<{ model: ModelState; version: string; sandbox: boolean }>({
+  const [now, setNow] = useState<{ model: ModelState; version: string; sandbox: boolean; files: boolean; engine: string }>({
     model: 'unknown',
     version: '',
     sandbox: false,
+    files: !window.maxLiteAndroid,
+    engine: '',
   });
   useEffect(() => {
     let timer = 0;
@@ -90,7 +92,7 @@ function Home({
 }) {
   const profile = known ?? DEFAULT_PROFILE;
   const chat = useChat();
-  const { model, version, sandbox } = useModel();
+  const { model, version, sandbox, files: takesFiles, engine } = useModel();
   const [text, setText] = useState('');
   const [think, setThink] = useState(false);
   /** Stays on until it is turned off, and is always off in a new window. */
@@ -196,6 +198,7 @@ function Home({
 
   /** Pictures go with the question. Documents go to the library, and the question is about them. */
   async function addFiles(files: File[]) {
+    if (!takesFiles) return setFileProblem('Bilder och dokument är inte hämtade. Du kan lägga till dem under Samtal.');
     setFileProblem('');
     setUploads((n) => n + files.length);
     let count = pictures.length;
@@ -264,9 +267,11 @@ function Home({
               Nytt
             </button>
           )}
-          <button type="button" onClick={() => setLibrary(true)}>
-            Dokument
-          </button>
+          {takesFiles && (
+            <button type="button" onClick={() => setLibrary(true)}>
+              Dokument
+            </button>
+          )}
           <button type="button" onClick={() => openMail(null)} aria-label={mail.waiting ? `Mail, ${mail.waiting} väntar på dig` : 'Mail'}>
             Mail{mail.waiting > 0 && <span className="count">{mail.waiting}</span>}
           </button>
@@ -383,6 +388,7 @@ function Home({
           pictures={pictures}
           uploading={uploads > 0}
           document={about}
+          takesFiles={takesFiles}
           mail={about ? null : (talk?.name ?? null)}
           onFiles={(files) => void addFiles(files)}
           onRemovePicture={(id) => setPictures((now) => now.filter((one) => one !== id))}
@@ -405,6 +411,8 @@ function Home({
         open={drawer}
         current={chat.conversation}
         version={version}
+        engine={engine}
+        takesFiles={takesFiles}
         refresh={chat.messages.length}
         onClose={() => setDrawer(false)}
         onOpen={(id) => {

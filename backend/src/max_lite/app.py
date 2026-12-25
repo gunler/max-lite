@@ -219,6 +219,8 @@ async def status() -> dict[str, str | bool]:
         "model": await llm.health(),
         "version": __version__,
         "sandbox": sandbox.available(),
+        "files": config.FILES,
+        "engine": config.ENGINE,
     }
 
 

@@ -121,7 +121,27 @@ Stopp efter varje etapp för Pers OK.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
 
-7. **Android.** Allt körs på telefonen. Påbörjad 2026-12-23 på grenen `android`, där planen och mätningarna står.
+7. **Android.** Allt körs på telefonen, utan Jetson och utan nät (beslutat 2026-12-23). Främst för Galaxy S. Per har en S24+.
+   Delas upp så att minne och fart mäts på telefonen innan något läggs till:
+   - **7a. Chatt.** Byggd 2026-12-23 (`android/`, `scripts/paketera-android.ps1`): figuren, chatt, Tänk efter, minne, samtal och
+     bakgrundssvar. Samma backend och gränssnitt, med Python i appen (Chaquopy) och samma version av llama.cpp som på
+     Windows. Per har provat den på sin telefon, på processorn.
+     Grafikkretsen (0.8.2): Vulkan för Exynos och OpenCL för Snapdragon (`scripts/bygg-gpu-android.ps1`). Vid första starten
+     mäter appen processorn och grafikkretsen och behåller den snabbaste. Grafikkretsen måste svara rätt på en fråga först,
+     och kraschar den senare tar processorn över. Resultatet står under Samtal.
+     Uppmätt på Pers S24+ 2026-12-23: cirka 9,5 tokens/s med grafikkretsen och 8 med processorn. Jetson klarar 25.
+     Lyft till samma version som Jetson, 1.3.0, 2026-12-25. Mail i chatten, Hotmail och egna mailservrar följer med.
+     007 som egen app (`se.maxlite.max007`, port 8767) 2026-12-25, så att båda kan vara installerade. Modellen är på 3,4 GB, och 1,4 GB till för bilder och dokument.
+   - **7b. Bilder och dokument.** Byggd 2026-12-25 (1.4.0): samma bildtillägg, sökmodell och PDF-läsare som på Windows, med kamera
+     och filval. Kräver 1,0 GB till att hämta. Den som vill väljer bara chatt.
+     Uppmätt på Windows, bara processorn, med samma motor. Eget minne: chatten 1,5 GB, bilder +0,85 GB (007 +1,3 GB),
+     sökmodellen 0,5 GB. Sökmodellen somnar efter 5 minuter och tar då 0,04 GB. Den vaknar på ett par sekunder.
+     Grafikkretsen måste läsa en provbild rätt, och snabbare än processorn, innan den används för bilder.
+     Inte uppmätt på telefonen än.
+   - **7c. Kod.** Behövs inte på telefonen (Per 2026-12-25). Kod går att läsa och spara, men inte köra.
+
+   Modellen (4,1 GB) hämtas en gång från samma låsta adress som på Jetson. På en telefon når alla appar `127.0.0.1`, så där
+   kräver modellservern en nyckel som slumpas vid varje start. Samtal och minne är undantagna från Googles säkerhetskopia.
 
 8. **Webb.** Beslutat 2026-12-23, efter förebild av Odysseus. Bara idéerna: Odysseus är AGPL och MAX Lite är MIT,
    så ingen kod kopieras.
