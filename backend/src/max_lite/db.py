@@ -128,7 +128,8 @@ CREATE TABLE IF NOT EXISTS mail_account (
     validity INTEGER NOT NULL DEFAULT 0,  -- the uids are only good as long as this is the same
     checked REAL,
     problem TEXT NOT NULL DEFAULT '',
-    name TEXT NOT NULL DEFAULT ''  -- what the user signs with
+    name TEXT NOT NULL DEFAULT '',  -- what the user signs with
+    server TEXT NOT NULL DEFAULT ''  -- JSON, or empty for Gmail
 );
 CREATE TABLE IF NOT EXISTS mails (
     uid INTEGER PRIMARY KEY,
@@ -198,6 +199,8 @@ def init() -> None:
         columns = {row["name"] for row in con.execute("PRAGMA table_info(mail_account)")}
         if "name" not in columns:
             con.execute("ALTER TABLE mail_account ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+        if "server" not in columns:  # before 1.2.0 there was only Gmail
+            con.execute("ALTER TABLE mail_account ADD COLUMN server TEXT NOT NULL DEFAULT ''")
         columns = {row["name"] for row in con.execute("PRAGMA table_info(documents)")}
         if "search_model" not in columns:  # before 0.3.2
             con.execute("ALTER TABLE documents ADD COLUMN search_model TEXT NOT NULL DEFAULT ''")

@@ -9,7 +9,11 @@
 Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [007](#max-lite-007) · [Kravspec](SPEC.md)
+
+<a href="docs/film/max-lite.mp4"><img src="docs/film/max-lite.gif" width="640" alt="Klipp ur reklamfilmen för MAX Lite"></a>
+
+[Se filmen med ljud](docs/film/max-lite.mp4) (38 sekunder)
 
 <img src="docs/bilder/chatt.png" width="860" alt="MAX Lite svarar på en fråga om ett dokument och visar källorna under svaret">
 
@@ -24,7 +28,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 | **Dokument med källor** | PDF, Word, text och Markdown. Under svaret står filen och textstycket det bygger på |
 | **Webb** | Slå på Webb under rutan, så söker appen på DuckDuckGo, läser sidorna och svarar med länkar till källorna |
 | **Djupsök** | Delar upp en större fråga, söker flera gånger i bakgrunden och skriver en rapport med källor. Du kan chatta så länge |
-| **Mail** | Hämtar inkorgen från Gmail, visar vad som väntar på dig och sammanfattar varje mail. Skriver utkast till svar, som du själv skickar, och påminner dig |
+| **Mail** | Hämtar inkorgen från Gmail, Hotmail eller en egen mailserver, visar vad som väntar på dig och sammanfattar varje mail. Skriver utkast till svar, som du själv skickar, och påminner dig. Fråga om mailen i chatten, eller skriv "svara Anna att jag kommer" |
 | **Bilder** | Dra in, klistra in eller fota med mobilen. Inskannade sidor läses också |
 | **Kod i sandlåda** | Python körs utan nätverk och utan dina filer, och bara när du trycker på **Kör** |
 | **Bakgrundsjobb** | Sammanfattar långa dokument medan du chattar vidare |
@@ -59,11 +63,18 @@ flowchart LR
     end
 ```
 
-- **Privat:** modellerna nås bara från datorn själv, och inget skickas till internet om du inte slår på Webb för en fråga. Ansluter du Gmail hämtas inkorgen därifrån, men mailen läses av modellen hemma hos dig. Svar skickas bara när du trycker på Skicka.
+- **Privat:** modellerna nås bara från datorn själv, och inget skickas till internet om du inte slår på Webb för en fråga. Ansluter du din mail hämtas inkorgen från leverantören, men mailen läses av modellen hemma hos dig. Svar skickas bara när du trycker på Skicka.
 - **Kopplade enheter:** varje dator och mobil kopplas en gång med en engångskod.
 - **Snabb nog:** cirka 25 tokens per sekund på Jetson.
 
-**Läge:** version 1.0. Webb, Djupsök och Mail är provade med modellen på Jetson. Att skicka ett riktigt svar genom Gmail är ännu inte provat. USB-stickan är provad på Jetson och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
+**Läge:** version 1.3. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson, även för att installera från den, och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
+
+## MAX Lite 007
+Det finns också en annan version, **[MAX Lite 007](https://github.com/gunler/max-lite/tree/MAX-Lite-007)**. Den har samma funktioner, men med en ocensurerad modell (Gemma 4 E2B) och ett utseende med spioner och inkognitotema.
+
+- Modellen avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga eller fel, så du får själv bedöma dem.
+- Den har egna samtal, inloggningar och kommandon, och kan ligga bredvid MAX Lite på samma [USB-sticka](#usb-sticka) och samma Jetson.
+- Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.0-007). Koden finns på grenen `MAX-Lite-007`.
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
@@ -146,37 +157,34 @@ Vid en uppdatering behålls den förra versionen tills den nya har svarat. Start
 - Jobb fortsätter efter en omstart. Stoppar du ett jobb försvinner också frågan.
 
 ## USB-sticka
-Stickan kör MAX Lite på en Jetson med JetPack 7, eller en dator med Windows, utan att något installeras. Program, modeller och data ligger på stickan.
+Stickan kör MAX Lite på en dator med Windows eller en Jetson med JetPack 7, utan att något installeras. Program, modeller och data ligger på stickan. På en Jetson kan du också installera från den.
 
-### Skapa en sticka på Windows
-Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-lite/releases/latest). Den är gjord för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation, administratör eller Jetson.
+MAX Lite 007 kan ligga på samma sticka, i mappen `MAX-Lite-007`, och vara installerad på samma Jetson. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
 
-1. Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT.
-2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna (5,1 GB) hämtas från huggingface.co och kontrolleras. Bryts det fortsätter det där det var nästa gång.
-3. Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite` på stickan och välj ett lösenord.
+### Skapa stickan på Windows
+Ladda ner `MAX-Lite-sticka.exe` från [Releases](https://github.com/gunler/max-lite/releases/latest). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
 
-- Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite redan där uppdateras det, och samtal och dokument finns kvar.
+1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
+2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och ghcr.io och kontrolleras, ungefär 5,7 GB. Bryts det fortsätter det där det var nästa gång.
+3. Klart. Samma sticka fungerar på både Windows och Jetson, och tar cirka 6,9 GB.
+
+- Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite redan där uppdateras både Windows- och Jetson-delen, och samtal och dokument finns kvar.
 - Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
-- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet.
-- Stickan fungerar bara på Windows. Ska den också köra på en Jetson följer du stegen nedan, med en sticka på minst 16 GB. Jetson-delen uppdateras inte av programmet.
+- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet, tillsammans med motorns delar från `motor\docker` på en annan sticka.
 
-### Skapa eller komplettera en sticka på Jetson
-1. Använd en sticka på minst 16 GB, helst snabb USB 3, formaterad som exFAT.
-2. Sätt i den i en Jetson där MAX Lite är installerat, och kör `max-lite sticka`. Den formaterar inte, och annat på stickan rörs inte.
-3. Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh`. Är MAX Lite igång på datorn, kör `max-lite stoppa` först.
-4. Stoppa med Ctrl+C, vänta på "Stoppat" och mata ut stickan.
+### På Windows
+Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite` på stickan och välj ett lösenord. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
 
-**Lägg till Windows på stickan.** Sätt i den i Windows-datorn och byt `F:` mot stickans bokstav:
+### På Jetson
+Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh` och välj:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\paketera-windows.ps1 -Sticka F:
-```
+1. **Kör från stickan.** Inget installeras. För att köra kod behövs administratörslösenordet vid varje start. Sandlådan läggs in tillfälligt och tas bort vid stopp. Stoppa med Ctrl+C, vänta på "Stoppat" och mata ut stickan.
+2. **Installera på den här datorn.** Modellerna och motorn kopieras från stickan, så inget internet behövs. Du får frågan om samtal, minne och dokument på stickan ska följa med. De läggs utan lösenord på datorn, och ändras inte på stickan. Är MAX Lite redan installerad uppdateras den, och samtalen där är orörda.
 
-Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite` på stickan. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
-
-- Kör `max-lite sticka` igen för att uppdatera. Stickans samtal, minne och dokument rörs inte.
+- Installationen får adressen `:8080` och kommandot `max-lite`. Är MAX Lite 007 igång stoppas den, för båda får inte plats i minnet. Byt med `max-lite starta` och `max-lite-007 starta`: den som startas stoppar den andra.
+- Vill du hoppa över frågan: `--kor` eller `--installera`.
 - Stickan har egna enheter och egna data. Inget synkas med installationen.
-- För att köra kod behövs administratörslösenordet vid varje start. Sandlådan läggs in tillfälligt och tas bort vid stopp.
+- `max-lite sticka` på en Jetson gör eller uppdaterar också en sticka, men utan motorn för installation. Installerar du från en sådan hämtas motorn från internet.
 
 **Lösenord på stickan.** Första gången du startar från stickan, eller gör en ny, kan du välja ett lösenord. Då krypteras samtal, minne, dokument och bilder, och lösenordet behövs vid varje start.
 
@@ -184,7 +192,7 @@ Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite` på stickan. Grafikk
 - Byt med `starta-jetson.sh --byt-losenord` eller `Starta-Windows.cmd --byt-losenord`.
 - Program, modeller, loggar och filnamnens slumpade nummer är inte krypterade.
 - Har stickan använts utan lösenord kan rester av det gamla finnas kvar i minneskretsarna. Är det känsligt börjar du med en ny sticka.
-- Uppdatera både Jetson-delen och Windows-delen på stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
+- Uppdatera stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
 - Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
 
 ## Android-telefon
@@ -218,8 +226,24 @@ Appen signeras med `.android\debug.keystore` i din hemmapp. Spara en kopia av de
 - Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite/data`.
 - Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
   sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
-- Ansluter du Gmail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Svar går genom Gmail när du trycker på Skicka. Applösenordet ligger i en egen fil på din
+- Ansluter du din mail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Svar går genom din mailleverantör när du trycker på Skicka. Lösenordet eller nyckeln ligger i en egen fil på din
   Jetson och följer inte med i säkerhetskopian.
+
+## Ansluta mail
+Ett konto i taget. Öppna **Mail** i appen och välj:
+
+- **Gmail:** skapa ett applösenord hos Google. Länken finns i appen.
+- **Annan mail:** skriv leverantörens servrar för IMAP och SMTP. Anslutningen måste vara krypterad. POP fungerar inte.
+  Svar du skickar syns i appen, men kanske inte i Skickat hos leverantören.
+- **Hotmail, Outlook.com, Live och MSN:** Microsoft tar inte emot lösenord från mailprogram. Du loggar in hos Microsoft med
+  en kod från appen, och appen måste vara registrerad där. Det gör du en gång:
+  1. Logga in på [entra.microsoft.com](https://entra.microsoft.com). Microsoft kan kräva att du först skaffar ett Azure-konto.
+  2. Välj App registrations, New registration. Skriv ett namn och välj **Personal accounts only**.
+  3. Öppna Authentication och slå på **Allow public client flows**.
+  4. Öppna API permissions och lägg till **IMAP.AccessAsUser.All** och **SMTP.Send** som Delegated permissions. De finns under
+     Office 365 Exchange Online. Hittar du dem inte, prova utan.
+  5. Kopiera **Application (client) ID** och klistra in det som Program-ID i appen. Det är inte hemligt.
+  6. Slå på IMAP på outlook.com: Inställningar, E-post, Vidarebefordran och IMAP.
 
 ## Utveckla
 Backend i `backend/` (Python 3.12, FastAPI), gränssnitt i `frontend/` (React), installation i `installation/`.

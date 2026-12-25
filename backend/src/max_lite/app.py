@@ -24,7 +24,9 @@ from max_lite import (
     library,
     llm,
     mail,
+    mailserver,
     memory,
+    microsoft,
     pairing,
     pictures,
     profile,
@@ -123,6 +125,8 @@ class AskBody(BaseModel):
     conversation_id: str | None = None
     pictures: list[str] = Field(default=[], max_length=config.MAX_PICTURES)
     document_id: str | None = None
+    #: The mail that the question is about, when one is shown at the box.
+    mail_uid: int | None = None
     #: Search the web first. The only thing that sends anything out of the house.
     web: bool = False
     #: Later, after some thinking, while the chat goes on. With `web` it is a report.
@@ -148,9 +152,23 @@ class ProfileBody(BaseModel):
         return name
 
 
+class ServerBody(BaseModel):
+    imap: str = Field(max_length=253)
+    imap_port: int = Field(993, ge=1, le=65_535)
+    smtp: str = Field(max_length=253)
+    smtp_port: int = Field(465, ge=1, le=65_535)
+    login: str = Field("", max_length=200)
+
+
 class MailBody(BaseModel):
     address: str = Field(max_length=200)
-    password: str = Field(max_length=100)
+    password: str = Field(max_length=200)
+    server: ServerBody | None = None  # without it, Gmail
+
+
+class MicrosoftBody(BaseModel):
+    address: str = Field(max_length=200)
+    app: str = Field("", max_length=100)
 
 
 class MailChange(BaseModel):
@@ -338,13 +356,29 @@ async def summarize(document_id: str) -> db.Row:
 def inbox() -> dict[str, object]:
     mails = mail.list_all()
     left = sum(not m["sorted"] and m["uid"] not in mailbox.odd for m in mails)
-    return {"account": mail.account(), "mails": mails, "left": left}
+    return {
+        "account": mail.account(),
+        "mails": mails,
+        "left": left,
+        "signing": mailbox.signing,
+        "needs_app": not microsoft.APP,
+    }
 
 
 @app.put("/api/mail/account")
 async def connect_mail(body: MailBody) -> dict[str, bool]:
     try:
-        await mailbox.connect(body.address, body.password)
+        server = mailserver.own(**body.server.model_dump()) if body.server else mailserver.GMAIL
+        await mailbox.connect(body.address, body.password, server)
+    except mail.Problem as err:
+        raise HTTPException(422, str(err)) from err
+    return {"ok": True}
+
+
+@app.post("/api/mail/microsoft")
+async def connect_microsoft(body: MicrosoftBody) -> dict[str, bool]:
+    try:
+        await mailbox.connect_microsoft(body.address, body.app)
     except mail.Problem as err:
         raise HTTPException(422, str(err)) from err
     return {"ok": True}
@@ -500,7 +534,7 @@ async def ask(body: AskBody) -> db.Row:
     row = row or db.create_conversation(title_for(text))
     try:
         turn, message = turns.start(
-            row["id"], text, body.think, body.pictures, body.document_id, body.web
+            row["id"], text, body.think, body.pictures, body.document_id, body.web, body.mail_uid
         )
     except Busy:
         raise HTTPException(409, "Vänta tills svaret är klart.") from None

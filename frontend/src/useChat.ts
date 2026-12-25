@@ -103,13 +103,13 @@ export function useChat() {
   }
 
   /** True when the question was taken, so the box can be emptied. */
-  async function send(text: string, think: boolean, pictures: string[], document: string | null, web: boolean): Promise<boolean> {
+  async function send(text: string, think: boolean, pictures: string[], document: string | null, web: boolean, mail: number | null = null): Promise<boolean> {
     const mine = visit.current;
     setSending(true);
     setProblem('');
     setAfter(null);
     try {
-      const asked = await api.ask(text, think, conversation, pictures, document, web);
+      const asked = await api.ask(text, think, conversation, pictures, document, web, mail);
       if (visit.current !== mine) return true;
       setConversation(asked.conversation.id);
       setMessages((all) => [...all, asked.message]);

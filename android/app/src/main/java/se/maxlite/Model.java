@@ -9,7 +9,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 
-/** The model file. Fetched once, from the locked address in installation/gemensamt.sh. */
+/** The model file. Fetched once, from the locked address in installation/variant.sh. */
 final class Model {
     /** Why, in Swedish. Trying again at once does not help. */
     static final class Problem extends IOException {

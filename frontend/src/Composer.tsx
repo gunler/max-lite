@@ -17,12 +17,14 @@ export function Composer({
   uploading,
   document,
   takesFiles,
+  mail,
   onText,
   onThink,
   onWeb,
   onFiles,
   onRemovePicture,
   onRemoveDocument,
+  onRemoveMail,
   onSend,
   onLater,
   onDeep,
@@ -40,12 +42,15 @@ export function Composer({
   document: Document | null;
   /** Not in the Android app yet. */
   takesFiles: boolean;
+  /** Who the mail that is talked about is from. */
+  mail: string | null;
   onText: (text: string) => void;
   onThink: (think: boolean) => void;
   onWeb: (web: boolean) => void;
   onFiles: (files: File[]) => void;
   onRemovePicture: (id: string) => void;
   onRemoveDocument: () => void;
+  onRemoveMail: () => void;
   onSend: () => void;
   /** Send, but let the answer come later. */
   onLater: () => void;
@@ -79,7 +84,7 @@ export function Composer({
         onSend();
       }}
     >
-      {(document || pictures.length > 0 || uploading) && (
+      {(document || mail !== null || pictures.length > 0 || uploading) && (
         <div className="attached">
           {document && (
             <span className="chip">
@@ -88,6 +93,14 @@ export function Composer({
                 {document.state !== 'ready' && <small> · {stateWords(document)}</small>}
               </span>
               <button type="button" className="icon" onClick={onRemoveDocument} aria-label={`Fråga inte bara om ${document.name}`}>
+                ✕
+              </button>
+            </span>
+          )}
+          {mail !== null && (
+            <span className="chip">
+              <span>Mail från {mail}</span>
+              <button type="button" className="icon" onClick={onRemoveMail} aria-label={`Sluta prata om mailet från ${mail}`}>
                 ✕
               </button>
             </span>
@@ -117,7 +130,7 @@ export function Composer({
           event.preventDefault();
           onFiles(files);
         }}
-        placeholder={document ? 'Fråga om dokumentet …' : 'Skriv något …'}
+        placeholder={document ? 'Fråga om dokumentet …' : mail !== null ? 'Fråga om mailet, eller skriv: svara att …' : 'Skriv något …'}
         aria-label="Meddelande"
         autoFocus={!matchMedia('(pointer: coarse)').matches}
       />
@@ -154,7 +167,7 @@ export function Composer({
         >
           Tänk efter
         </button>
-        {!document && (
+        {!document && mail === null && (
           <button
             type="button"
             className="toggle"
@@ -165,7 +178,7 @@ export function Composer({
             Webb
           </button>
         )}
-        {think && !(web && !document) && !answering && (
+        {think && mail === null && !(web && !document) && !answering && (
           <button
             type="button"
             className="suggest"
@@ -176,7 +189,7 @@ export function Composer({
             Skicka i bakgrunden
           </button>
         )}
-        {web && !document && !answering && (
+        {web && !document && mail === null && !answering && (
           <button
             type="button"
             className="suggest"

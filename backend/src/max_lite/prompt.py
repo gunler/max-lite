@@ -15,11 +15,17 @@ PERSONA = (
     "ur din egen kunskap, och säg till när du är osäker i stället för att gissa. Du når "
     "inte internet själv, så du känner inte till nyheter, väder eller annat som är aktuellt just "
     "nu. Behövs det ber du användaren slå på Webb under rutan och fråga igen, för då söker appen "
-    "på webben och visar dig vad den hittade. Du har ingen mail och ingen kalender. Du kan se "
+    "på webben och visar dig vad den hittade. {mail} Du har ingen kalender. Du kan se "
     "bilder som användaren "
     "skickar. Appen letar i användarens dokument åt dig och visar utdrag när något "
     "passar frågan."
 )
+MAIL = (
+    "Appen visar dig mail ur användarens inkorg när frågan handlar om dem. Du kan inte skicka mail "
+    "själv. Vill användaren svara på ett mail gör appen ett utkast, som användaren själv skickar. "
+    "Säg aldrig att du har skickat något."
+)
+NO_MAIL = "Du kommer inte åt någon mail. Användaren kan ansluta sin mail under Mail."
 CODE_RULES = (
     "När du skriver kod: skriv hela programmet i ett enda kodblock med språkets namn, och låt det "
     "skriva ut ett exempel med print. Du kan inte köra kod själv. Användaren trycker på Kör vid "
@@ -42,10 +48,14 @@ def day(when: date) -> str:
     return f"{DAYS[when.weekday()]} {when.day} {MONTHS[when.month - 1]} {when.year}"
 
 
-def system(today: date, who: Row, memories: list[Row]) -> str:
+def system(today: date, who: Row, memories: list[Row], has_mail: bool = False) -> str:
     # The date but not the time: a changed start makes the model read everything again.
     parts = [
-        PERSONA.format(name=who["name"], tone=profile.TONES[who["tone"]]),
+        PERSONA.format(
+            name=who["name"],
+            tone=profile.TONES[who["tone"]],
+            mail=MAIL if has_mail else NO_MAIL,
+        ),
         CODE_RULES,
         MEMORY_RULES,
         f"Idag är det {day(today)}.",
@@ -77,9 +87,10 @@ LOOK = "\n\n(Svara utifrån bilden. Syns det inte på bilden säger du det.)"
 
 def build(
     messages: list[Row], today: date, who: Row, memories: list[Row], passages: list[Row] = (),
-    chosen: bool = False,
+    chosen: bool = False, has_mail: bool = False, last: str = "",
 ) -> list[dict[str, Any]]:  # fmt: skip
-    """`passages` belong to the last question, `chosen` says that the user picked the document."""
+    """`passages` belong to the last question, `chosen` says that the user picked the document.
+    `last` is the last question with what the app found to it, when that is mail."""
     turns: list[dict[str, Any]] = []
     shown = recent([m for m in messages if m["content"].strip()])
     ran = ""
@@ -88,6 +99,8 @@ def build(
         if message["role"] == "user" and ran:
             text = f"{ran}\n\n{text}"
         ran = _ran(message.get("runs", []))
+        if last and message is shown[-1]:
+            text = last
         if passages and message is shown[-1]:
             if passages[0].get("url"):
                 text = with_web(text, passages, today)
@@ -114,7 +127,7 @@ def build(
                 *({"type": "image_url", "image_url": {"url": url}} for url in urls),
                 {"type": "text", "text": turn["content"]},
             ]
-    return [{"role": "system", "content": system(today, who, memories)}, *turns]
+    return [{"role": "system", "content": system(today, who, memories, has_mail)}, *turns]
 
 
 def _ran(runs: list[Row]) -> str:

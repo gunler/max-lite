@@ -4,6 +4,7 @@ import smtplib
 import time
 import zipfile
 from email.message import EmailMessage
+from types import MappingProxyType
 
 import pytest
 
@@ -11,6 +12,7 @@ from max_lite import app as app_module
 from max_lite import backup, config, db, llm, mail
 
 WORD = "abcd efgh ijkl mnop"
+NOTHING = {"account": None, "mails": [], "left": 0, "signing": None}
 
 
 ANNA = "Anna Berg <anna@exempel.se>"
@@ -38,8 +40,8 @@ class Gmail:
         self.logins: list[tuple[str, str]] = []
         self.refuses = self.down = False
 
-    def __call__(self, host, ssl_context, timeout):
-        assert host == "imap.gmail.com"
+    def __call__(self, host, port, ssl_context, timeout):
+        assert (host, port) == ("imap.gmail.com", 993)
         assert ssl_context.check_hostname
         if self.down:
             raise OSError("no network")
@@ -122,7 +124,7 @@ def test_the_inbox_is_fetched_and_sorted(client, gmail, fills):
         2: letter("Rea", List_Unsubscribe="<https://x.example>").as_bytes(),
     }
     gmail.seen = {2}
-    assert client.get("/api/mail").json() == {"account": None, "mails": [], "left": 0}
+    assert client.get("/api/mail").json().items() >= NOTHING.items()
     assert connect(client).status_code == 200
     box = until(client, lambda b: b["mails"] and b["left"] == 0)
     assert box["account"]["address"] == "per@exempel.se"
@@ -197,7 +199,7 @@ def test_disconnecting_removes_everything(client, gmail, fills):
     connect(client)
     until(client, lambda b: b["mails"] and b["left"] == 0)
     client.delete("/api/mail/account")
-    assert client.get("/api/mail").json() == {"account": None, "mails": [], "left": 0}
+    assert client.get("/api/mail").json().items() >= NOTHING.items()
     assert not (config.DATA / mail.SECRET).exists()
 
 
@@ -303,6 +305,11 @@ def test_the_answer_from_the_model(fills, said, sorted_as):
 
 class Smtp:
     """As much of smtplib as is used."""
+
+    esmtp_features = MappingProxyType({})
+
+    def ehlo(self):
+        pass
 
     def __init__(self):
         self.sent = []

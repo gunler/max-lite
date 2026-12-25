@@ -35,7 +35,7 @@ try {
 
 Copy-Item "$root\backend\src\max_lite" "$package\bibliotek" -Recurse
 Get-ChildItem $package -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
-Copy-Item "$root\installation\*.sh", "$root\installation\*.txt" $package
+Copy-Item "$root\installation\*.sh", "$root\installation\*.txt", "$root\installation\*.py" $package
 Invoke-Step 'Packar' { & "$env:SystemRoot\System32\tar.exe" -czf "$dist\max-lite.tar.gz" -C $dist 'max-lite' }
 $size = [math]::Round((Get-Item "$dist\max-lite.tar.gz").Length / 1MB, 1)
 Write-Host "Klart: dist\max-lite.tar.gz ($size MB)"

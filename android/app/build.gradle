@@ -9,9 +9,12 @@ def emulator = project.hasProperty('emulator')
 
 // The model is locked in one place, the same as for the Jetson and the stick.
 def common = [:]
-file('../../installation/gemensamt.sh').eachLine('UTF-8') { line ->
+file('../../installation/variant.sh').eachLine('UTF-8') { line ->
     def m = line =~ /^(MODEL\w*)=(\S+)$/
     if (m) common[m[0][1]] = m[0][2].replace('$MODEL', common['MODEL'] ?: '')
+}
+['MODEL', 'MODEL_URL', 'MODEL_SHA', 'MODEL_BYTES'].each {
+    if (!common[it]) throw new GradleException("$it is missing in installation/variant.sh")
 }
 def maxLite = (file('../../backend/src/max_lite/__init__.py').getText('UTF-8') =~ /__version__ = "([\d.]+)"/)[0][1]
 def (major, minor, patch) = maxLite.tokenize('.')*.toInteger()

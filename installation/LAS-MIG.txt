@@ -1,15 +1,18 @@
 MAX Lite på USB-sticka
 ======================
 
-Inget installeras på datorn. Program, modeller, samtal, minne och dokument
-ligger på stickan.
+Program, modeller, samtal, minne och dokument ligger på stickan. Inget
+installeras på datorn, om du inte väljer det på en Jetson.
 
-STARTA PÅ JETSON (JetPack 7, 8 GB minne)
+PÅ JETSON (JetPack 7, 8 GB minne)
 1. Sätt i stickan och öppna en terminal.
-2. Är MAX Lite installerat på datorn, skriv: max-lite stoppa
-3. Skriv: bash , ett mellanslag, och dra sedan in filen starta-jetson.sh
+2. Skriv: bash , ett mellanslag, och dra sedan in filen starta-jetson.sh
    i fönstret. Tryck Enter.
+3. Välj 1 för att köra från stickan, eller 2 för att installera.
+   Installationen tar allt från stickan och behöver inget internet. Du får
+   frågan om samtalen på stickan ska följa med.
 4. Öppna adressen som visas och skriv in engångskoden.
+Efter en installation sköts den med kommandot max-lite
 
 STARTA PÅ WINDOWS (10 eller 11, minst 8 GB minne, helst 16)
 1. Sätt i stickan och öppna mappen MAX-Lite.
@@ -18,6 +21,14 @@ STARTA PÅ WINDOWS (10 eller 11, minst 8 GB minne, helst 16)
 Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn.
 Bara den här datorn når MAX Lite. Ska mobilen också göra det, starta från en
 terminal med: Starta-Windows.cmd --natverk
+
+TILLSAMMANS MED MAX LITE 007
+Den ligger i mappen MAX-Lite-007 och den här i MAX-Lite. De har egna samtal,
+minnen, dokument och lösenord, och märker inte av varandra.
+På Windows kan båda vara igång samtidigt om minnet räcker, cirka 5 GB var.
+På Jetson får bara en i taget plats. Är båda installerade byter du med
+max-lite starta
+max-lite-007 starta
 
 STOPPA
 Tryck Ctrl+C i fönstret. Vänta på "Stoppat" och mata sedan ut stickan.

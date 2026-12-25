@@ -6,7 +6,7 @@ Arbetsnamn: **MAX Lite**. Etapp 1–6 är byggda och provade av Per. Etapp 8, We
 En liten personlig assistent som bor på en Jetson Orin Nano (8 GB). Per öppnar den i webbläsaren på datorn
 eller mobilen och möts av en levande figur i samma stil som MAX-botarna. Den minns Per, läser dokument och
 bilder, svarar på frågor och skriver kod som den kan provköra. Allt stannar på Jetson,
-utom sökorden när Per själv slår på Webb och, om Per ansluter Gmail, mailen som hämtas och svaren Per skickar.
+utom sökorden när Per själv slår på Webb och, om Per ansluter sin mail, mailen som hämtas och svaren Per skickar.
 
 **Ingår inte:** kalender, kontoret, ljud, flera botar, flera användare, molntjänster, telemetri.
 
@@ -22,7 +22,7 @@ utom sökorden när Per själv slår på Webb och, om Per ansluter Gmail, mailen
 | Dokument | Dra in PDF, Word, text och Markdown i ett bibliotek. Svaret visar källans fil och textstycke |
 | Webb | En knapp per fråga, av från början. Appen söker, läser sidorna och visar källorna med länk. Sökorden syns medan den söker |
 | Djupsök | Flera sökningar i bakgrunden och en rapport med källor per avsnitt |
-| Mail | Inkorgen från Gmail, sorterad efter vad som väntar på Per, med etikett och sammanfattning. Svarsutkast och påminnelser |
+| Mail | Inkorgen från Gmail, Hotmail eller en egen mailserver, sorterad efter vad som väntar på Per, med etikett och sammanfattning. Svarsutkast och påminnelser |
 | Bilder | Dra in, klistra in eller fota med mobilen. Inskannade PDF-sidor läses som bilder |
 | Kod | Visas med kopiera och ladda ner. Python körs i sandlådan först efter Pers ja, varje gång |
 | Bakgrundsjobb | En kö. Chatten går före. Figuren visar att ett jobb pågår och säger till när det är klart |
@@ -64,11 +64,13 @@ Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rät
 - Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
   sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
   Sökorden skrivs av modellen ur samtalet, så något ur det kan följa med. Därför visas de.
-- Mail är av tills Per ansluter Gmail. Då hämtar appen inkorgen var tionde minut över IMAP med TLS. Inkorgen öppnas
+- Mail är av tills Per ansluter den. Då hämtar appen inkorgen var tionde minut över IMAP med TLS. Inkorgen öppnas
   skrivskyddad, så inget där kan ändras eller markeras som läst. Mailen sorteras av modellen på Jetson.
 - Svar skickas över SMTP med TLS (`outbox.py`), bara när Per trycker på Skicka, och bara till adressen som står på knappen.
   Modellen skriver utkast men kan inte skicka. Samma svar skickas inte två gånger.
-- Appen tar bara emot ett applösenord från Google. Det ligger i `mail.key` med rättigheterna 0600, utanför databasen och
+- För Gmail tar appen bara emot ett applösenord. För Hotmail loggar Per in hos Microsoft med en kod, så appen ser aldrig
+  lösenordet utan får en nyckel som bara gäller mail. Egna servrar måste ha TLS och giltigt certifikat, annars skickas
+  inget lösenord. Lösenordet eller nyckeln ligger i `mail.key` med rättigheterna 0600, utanför databasen och
   säkerhetskopian. På Jetson är filen inte krypterad, på en sticka med lösenord är den det.
 - Mail är skrivna av främlingar. Modellen får bara sätta etikett, behov och sammanfattning
   och skriva utkast. Vill mailet ha svaret till en annan adress än avsändarens varnar appen. Mailet visas som ren text utan
@@ -108,10 +110,14 @@ Stopp efter varje etapp för Pers OK.
    administratör. Koden får ett eget Python i en tillfällig mapp på datorn och når varken nätverk, filer, skärm,
    urklipp eller andra program. Den kan läsa Windows register, men inte ändra det, för annars startar inte Python.
    Den provas vid varje start med en betesfil på stickan. Den håller även mot stickan, trots att exFAT saknar filrättigheter.
-   `MAX-Lite-sticka.exe` (`scripts/paketera-installer.ps1`) gör en sticka på en Windows-dator utan Jetson. Programmet
-   ligger i filen, modellerna hämtas från samma låsta adresser som på Jetson. Jetsons motor (1 GB) är inte med: den lägger
-   `max-lite sticka` till.
-   På Windows ligger MAX Lite på port 8760: på en AMD-dator visades llamas egen sida i stället för MAX Lite på 8080.
+   `MAX-Lite-sticka.exe` och `MAX-Lite-007-sticka.exe` (`scripts/paketera-installer.ps1`, en per gren) gör en sticka för
+   både Windows och Jetson på en Windows-dator (beslutat 2026-12-25). Allt som skiljer de två åt står i
+   `installation/variant.sh`. Motorn till Jetson tas ur samma bild som installationen använder, och varje fil är låst i
+   `installation/motor.txt`.
+   `starta-jetson.sh` frågar om MAX Lite ska köras från stickan eller installeras. Installationen tar modeller och motor
+   från stickan, utan internet. De två är skilda installationer, och bara en är igång åt gången på Jetson.
+   På Windows ligger MAX Lite på port 8760 och 007 på 8767: på en AMD-dator visades llamas egen sida i stället för MAX Lite
+   på 8080. På Jetson ligger MAX Lite på 8080 och 007 på 8087.
    Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
 
@@ -124,6 +130,7 @@ Stopp efter varje etapp för Pers OK.
      mäter appen processorn och grafikkretsen och behåller den snabbaste. Grafikkretsen måste svara rätt på en fråga först,
      och kraschar den senare tar processorn över. Resultatet står under Samtal.
      Uppmätt på Pers S24+ 2026-12-23: cirka 9,5 tokens/s med grafikkretsen och 8 med processorn. Jetson klarar 25.
+     Lyft till samma version som Jetson, 1.3.0, 2026-12-25. Mail i chatten, Hotmail och egna mailservrar följer med.
    - **7b. Bilder och dokument.** Bildtillägget, sökmodellen och PDF, om minnet räcker.
    - **7c. Kod.** Kräver en sandlåda som håller på Android. Tills dess går kod att läsa och spara, men inte köra.
 
@@ -154,6 +161,19 @@ Stopp efter varje etapp för Pers OK.
      en tid. Påminnelsen syns i appen, inte som avisering i telefonen. Provad med påhittad Gmail.
      Modellen får bara Pers egna ord, inte mailet: fick den se mailet hittade E2B på löften, som att moms ingår i priset.
      Därför måste Per säga vad svaret är. Provad med E2B på Jetson. Ett riktigt svar genom Gmail återstår.
+
+   - **9c. Mail i chatten.** Per bad om den 2026-12-24 (`mailchat.py`). Per frågar om inkorgen eller ett mail i chatten, eller trycker
+     på Prata om mailet. Appen väljer mailen efter namn och ord, inte modellen. Mailet står vid rutan tills Per tar bort det.
+     "Svara att …" ger ett utkast i chatten som Per kan ändra, även med "gör det kortare", och skickar med knappen under.
+     Saknas svaret frågar appen. Modellen läser mailet när Per frågar om det, men inte när den skriver utkastet.
+     Listan över inkorgen skriver appen själv: E2B tappade hälften av mailen. Efter mail om lösenord och konton varnar appen, för
+     E2B förde vidare ett bluffmails uppmaning som sitt eget råd. Provad med E2B på Jetson 2026-12-24, 0,5–4 s per svar.
+     Mailens text sparas inte i samtalet, länkar i mail visas inte för modellen, och inget ur ett mail blir sökord för Webb.
+   - **9d. Hotmail och egen mailserver.** Per bad om den 2026-12-24 (`mailserver.py`, `microsoft.py`). Ett konto i taget. Egen server
+     tar IMAP (993, eller 143 med STARTTLS) och SMTP (465, annars STARTTLS), och båda provas innan något sparas. POP är inte byggt:
+     det saknar läst-markering och hållbara nummer på mailen. Microsoft slutade ta emot lösenord 2024, så Hotmail kräver ett
+     program-ID som Per registrerar en gång. Det kan byggas in i `microsoft.APP`. Provad med påhittade servrar, och mot Microsofts
+     riktiga servrar utan konto. En riktig inloggning återstår.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.

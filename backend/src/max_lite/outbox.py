@@ -1,27 +1,17 @@
-"""Sends one answer through Gmail. Only the button in the app leads here, never the model."""
+"""Sends one answer. Only the button in the app leads here, never the model."""
 
 import re
 import smtplib
-import ssl
-from contextlib import suppress
 from datetime import datetime
 from email.headerregistry import Address
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
-import certifi
+from max_lite import db, mailserver, prompt
+from max_lite.mailserver import Key, Problem, Server
 
-from max_lite import db, prompt
-
-HOST = "smtp.gmail.com"
-PORT = 465
-TIMEOUT_S = 30
 MAX_REFERENCES = 20
 RE = re.compile(r"(re|sv)\s*:", re.IGNORECASE)
-
-
-class Problem(Exception):
-    """Said to the user as it is."""
 
 
 def letter(address: str, name: str, mail: db.Row, text: str) -> EmailMessage:
@@ -45,35 +35,24 @@ def letter(address: str, name: str, mail: db.Row, text: str) -> EmailMessage:
     return made
 
 
-def send(address: str, password: str, made: EmailMessage) -> None:
-    safe = ssl.create_default_context(cafile=certifi.where())
+def send(server: Server, address: str, key: Key, made: EmailMessage) -> None:
     try:
-        # The name of this computer is nobody else's business.
-        con = smtplib.SMTP_SSL(
-            HOST, PORT, local_hostname="localhost", context=safe, timeout=TIMEOUT_S
-        )
+        con = mailserver.open_outbox(server, address, key)
+    except Problem as err:
+        raise Problem(f"Mailet skickades inte. {err}") from err
+    try:
+        con.send_message(made)
+    except (
+        smtplib.SMTPRecipientsRefused,
+        smtplib.SMTPSenderRefused,
+        smtplib.SMTPDataError,
+    ) as err:
+        raise Problem(f"Mailet skickades inte: {server.name} sade nej till det.") from err
     except (OSError, smtplib.SMTPException) as err:
-        raise Problem("Mailet skickades inte: jag når inte Gmail. Kontrollera internet.") from err
-    try:
-        try:
-            con.login(address, password)
-        except smtplib.SMTPAuthenticationError as err:
-            raise Problem("Mailet skickades inte: Gmail godtog inte applösenordet.") from err
-        except (OSError, smtplib.SMTPException) as err:
-            raise Problem("Mailet skickades inte: kontakten med Gmail bröts.") from err
-        try:
-            con.send_message(made)
-        except (
-            smtplib.SMTPRecipientsRefused,
-            smtplib.SMTPSenderRefused,
-            smtplib.SMTPDataError,
-        ) as err:
-            raise Problem("Mailet skickades inte: Gmail sade nej till det.") from err
-        except (OSError, smtplib.SMTPException) as err:
-            raise Problem(
-                "Kontakten bröts medan mailet skickades, så jag vet inte om det kom iväg. "
-                "Titta i Skickat i Gmail innan du försöker igen."
-            ) from err
+        look = "" if server.kind == "own" else f"Titta i Skickat i {server.name} innan du försöker "
+        raise Problem(
+            "Kontakten bröts medan mailet skickades, så jag vet inte om det kom iväg. "
+            + (f"{look}igen." if look else "Fråga mottagaren innan du försöker igen.")
+        ) from err
     finally:
-        with suppress(OSError, smtplib.SMTPException):
-            con.quit()
+        mailserver.close_outbox(con)

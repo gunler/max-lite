@@ -103,7 +103,7 @@ update_undo() {
     if wait_for "http://127.0.0.1:$PORT/api/health" 40; then
       say "Den förra versionen är igång igen. Modellen behöver någon minut innan den svarar."
     else
-      say "OBS: Den förra versionen svarar inte heller. Se: max-lite logg"
+      say "OBS: Den förra versionen svarar inte heller. Se: $ID logg"
     fi
   fi
   say "Vad den nya versionen skrev finns i $FAILED_LOG"

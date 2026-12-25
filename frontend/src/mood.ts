@@ -9,6 +9,7 @@ export type Mood =
   | 'listening'
   | 'reading'
   | 'searching'
+  | 'mailing'
   | 'browsing'
   | 'looking'
   | 'queued'
@@ -26,6 +27,7 @@ export const MOODS: Record<Mood, { face: FaceName; says: string }> = {
   resting: { face: 'idle', says: 'Redo när du är' },
   listening: { face: 'waving', says: 'Lyssnar' },
   reading: { face: 'working', says: 'Läser' },
+  mailing: { face: 'thinking', says: 'Läser mailen' },
   searching: { face: 'thinking', says: 'Letar i dokumenten' },
   browsing: { face: 'thinking', says: 'Söker på webben' },
   looking: { face: 'thinking', says: 'Tittar på bilden' },

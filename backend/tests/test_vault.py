@@ -211,3 +211,39 @@ def test_what_was_removed_before_is_cleaned_out_once(home):
     assert b"Bankkoden" in readable(home)
     db.init()
     assert readable(home) == [b"Kaffebryggaren"]
+
+
+@pytest.mark.parametrize("password", [PASSWORD, None])
+def test_from_the_stick_to_an_installation(home, tmp_path, monkeypatch, password):
+    key = vault.protect(password) if password else None
+    before = {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}
+    target = tmp_path / "dator" / "data"
+    target.mkdir(parents=True)  # as the installer leaves it
+    monkeypatch.setattr(sys, "argv", ["max-lite", "till-dator", str(target)])
+    monkeypatch.setattr(sys, "stdin", io.StringIO((key or b"").hex()))
+    __main__.main()
+    assert {p: p.read_bytes() for p in home.rglob("*") if p.is_file()} == before
+    assert len(readable(target)) == len(SECRETS)
+    assert [p.name for p in target.parent.iterdir()] == ["data"]
+
+    vault.use(None)
+    monkeypatch.setattr(config, "DATA", target)
+    db.init()
+    with db.connect() as con:
+        assert len(con.execute("SELECT id FROM conversations").fetchall()) == 1
+        assert con.execute("SELECT id FROM devices").fetchall() == []
+        found = "SELECT rowid FROM passage_words WHERE passage_words MATCH 'Kaffebryggaren'"
+        assert len(con.execute(found).fetchall()) == 1
+    # Never on top of what is there.
+    monkeypatch.setattr(config, "DATA", home / "data")
+    vault.use(key)
+    with pytest.raises(vault.Problem):
+        vault.copy_out(target)
+
+
+def test_nothing_goes_to_the_computer_with_the_wrong_key(home, tmp_path):
+    vault.protect(PASSWORD)
+    vault.use(b"x" * 32)
+    with pytest.raises(vault.Problem):
+        vault.copy_out(tmp_path / "dator" / "data")
+    assert list((tmp_path / "dator").iterdir()) == []

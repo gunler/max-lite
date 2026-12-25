@@ -19,6 +19,8 @@ from max_lite import (
     db,
     library,
     llm,
+    mail,
+    mailchat,
     memory,
     pictures,
     profile,
@@ -228,11 +230,16 @@ class Jobs:
         messages = db.list_messages(job["conversation_id"])
         question, document_id = messages[-1], job["document_id"]
         passages: list[db.Row] = []
-        if document_id or (library.any_ready() and not question["pictures"]):
+        found, last = None, ""
+        if not document_id and not question["pictures"]:
+            found = mailchat.about(messages)
+        if found and found.text:
+            last = mailchat.ask(question["content"], found, date.today())
+        elif document_id or (library.any_ready() and not question["pictures"]):
             passages = await library.search(library.query(messages), document_id)
         asked = prompt.build(
             messages, date.today(), profile.get(), memory.list_all(), passages,
-            document_id is not None,
+            document_id is not None, mail.account() is not None, last,
         )  # fmt: skip
 
         async def think() -> tuple[str, str]:
@@ -245,6 +252,8 @@ class Jobs:
             return said, state
 
         said, state = await self._step(think)
+        if last:
+            return f"{said}\n\n{found.warning}".strip(), state, found.refs()
         return said, state, sources.of(said, passages, job["title"]) if passages else []
 
     async def _research(self, job: db.Row) -> tuple[str, str, list[db.Row]]:
@@ -259,7 +268,7 @@ class Jobs:
 
         found = json.loads(job["notes"]) or {}
         messages = db.list_messages(job["conversation_id"])
-        said, read = await research.run(messages, found, self._step, save)
+        said, read = await research.run(mailchat.without(messages), found, self._step, save)
         return said, "ok", read
 
     async def _summary(self, job: db.Row) -> str:
