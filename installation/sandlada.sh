@@ -1,15 +1,16 @@
 # The sandbox for code from the model. Shared by installera.sh and the max-lite command.
 # systemd starts runner.py for each run, behind the walls below, when the app connects to
 # the socket. The app itself never gets any right to start programs.
-BOX_USER=max-lite-kod
-BOX_SOCKET=max-lite-kod.socket
+BOX_USER=$ID-kod
+BOX_SOCKET=$ID-kod.socket
+BOX_PATH=/run/$ID-kod.sock
 BOX_UNITS="${MAX_LITE_UNITS:-/etc/systemd/system}"
 
 # An empty root with only Python in it: what is not listed here does not exist in there.
 box_service() {
   cat <<UNIT
 [Unit]
-Description=MAX Lite kör kod i sandlådan
+Description=$NAME kör kod i sandlådan
 CollectMode=inactive-or-failed
 
 [Service]
@@ -67,10 +68,10 @@ UNIT
 box_socket() {
   cat <<UNIT
 [Unit]
-Description=MAX Lite sandlåda
+Description=$NAME sandlåda
 
 [Socket]
-ListenStream=/run/max-lite-kod.sock
+ListenStream=$BOX_PATH
 SocketUser=$(id -un)
 SocketMode=0600
 Accept=yes
@@ -85,7 +86,7 @@ UNIT
 box_install() {
   id "$BOX_USER" >/dev/null 2>&1 ||
     sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$BOX_USER"
-  box_service | sudo tee "$BOX_UNITS/max-lite-kod@.service" >/dev/null
+  box_service | sudo tee "$BOX_UNITS/$ID-kod@.service" >/dev/null
   box_socket | sudo tee "$BOX_UNITS/$BOX_SOCKET" >/dev/null
   sudo systemctl daemon-reload
   sudo systemctl enable --quiet "$BOX_SOCKET"
@@ -99,7 +100,7 @@ box_off() {
 
 box_remove() {
   box_off
-  sudo rm -f -- "$BOX_UNITS/$BOX_SOCKET" "$BOX_UNITS/max-lite-kod@.service"
+  sudo rm -f -- "$BOX_UNITS/$BOX_SOCKET" "$BOX_UNITS/$ID-kod@.service"
   sudo systemctl daemon-reload
   ! id "$BOX_USER" >/dev/null 2>&1 || sudo userdel "$BOX_USER"
 }
@@ -107,9 +108,9 @@ box_remove() {
 # From the USB stick: the same walls, but only in /run, which is empty after a restart. The
 # user is only there too. DynamicUser would be simpler, but it shows the real root again.
 BOX_STICK_UNITS=/run/systemd/system
-BOX_STICK_PATH=/run/max-lite-007-sticka.sock
-BOX_STICK_RUNNER=/run/max-lite-007-sticka-runner.py
-BOX_STICK_USER=max-lite-007-sticka
+BOX_STICK_PATH=/run/$ID-sticka.sock
+BOX_STICK_RUNNER=/run/$ID-sticka-runner.py
+BOX_STICK_USER=$ID-sticka
 BOX_STICK_USERS=/run/userdb
 
 box_stick_service() {
@@ -139,16 +140,16 @@ box_stick_on() {
   box_stick_user || return 1
   sudo install -m 644 "$APP/bibliotek/max_lite/runner.py" "$BOX_STICK_RUNNER" || return 1
   sudo mkdir -p "$BOX_STICK_UNITS" || return 1
-  box_stick_service | sudo tee "$BOX_STICK_UNITS/max-lite-007-sticka@.service" >/dev/null || return 1
+  box_stick_service | sudo tee "$BOX_STICK_UNITS/$ID-sticka@.service" >/dev/null || return 1
   box_socket | sed "s|^ListenStream=.*|ListenStream=$BOX_STICK_PATH|" |
-    sudo tee "$BOX_STICK_UNITS/max-lite-007-sticka.socket" >/dev/null || return 1
-  sudo systemctl daemon-reload && sudo systemctl restart max-lite-007-sticka.socket
+    sudo tee "$BOX_STICK_UNITS/$ID-sticka.socket" >/dev/null || return 1
+  sudo systemctl daemon-reload && sudo systemctl restart $ID-sticka.socket
 }
 
 box_stick_off() {
-  sudo systemctl stop max-lite-007-sticka.socket || true
+  sudo systemctl stop $ID-sticka.socket || true
   sudo find "$BOX_STICK_USERS" -maxdepth 1 -type l -lname "$BOX_STICK_USER.*" -delete || true
-  sudo rm -f -- "$BOX_STICK_UNITS/max-lite-007-sticka.socket" "$BOX_STICK_UNITS/max-lite-007-sticka@.service" \
+  sudo rm -f -- "$BOX_STICK_UNITS/$ID-sticka.socket" "$BOX_STICK_UNITS/$ID-sticka@.service" \
     "$BOX_STICK_RUNNER" "$BOX_STICK_USERS/$BOX_STICK_USER.user" "$BOX_STICK_USERS/$BOX_STICK_USER.group"
   sudo systemctl daemon-reload
 }

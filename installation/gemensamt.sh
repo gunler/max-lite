@@ -1,30 +1,22 @@
-# Shared by installera.sh and the max-lite command.
-HOME_DIR="${HOME:?}/.local/share/max-lite"
+# Shared by installera.sh, the command and the stick. What differs between the two MAX Lite
+# is in variant.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/variant.sh"
+HOME_DIR="${HOME:?}/.local/share/$ID"
 APP="$HOME_DIR/app"
 OLD_APP="$HOME_DIR/app.gammal"  # only during an update, see uppdatera.sh
 DATA="$HOME_DIR/data"
 MODELS="$HOME_DIR/modeller"
-CONTAINER=max-lite-chatt
-SEARCH_CONTAINER=max-lite-sok
-SERVICE=max-lite.service
+CONTAINER=$ID-chatt
+SEARCH_CONTAINER=$ID-sok
+SERVICE=$ID.service
 UNIT="${MAX_LITE_UNIT:-/etc/systemd/system/$SERVICE}"
-COMMAND="${MAX_LITE_COMMAND:-/usr/local/bin/max-lite}"
-PORT=8080
-MODEL_PORT=8100
-SEARCH_PORT=8101
+COMMAND="${MAX_LITE_COMMAND:-/usr/local/bin/$ID}"
+COOKIE=${ID//-/_}
 
-# The engine and the search model are what the tests on the Jetson were run with. The chat model
-# is uncensored, only on this branch, and not yet tried on the Jetson.
+# Exactly what the tests on the Jetson were run with.
 IMAGE=ghcr.io/nvidia-ai-iot/llama_cpp@sha256:8b50673e377e1e78feb850dcab77ab54029f5f1f1a7b715e29526ab37b65d6ec
-MODEL=gemma-4-E2B-it-ultra-uncensored-heretic-Q4_K_M.gguf
-MODEL_URL=https://huggingface.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic-GGUF/resolve/e16997210b96c34c4dbd61a452765819db5f0c0e/$MODEL
-MODEL_SHA=b458a896b652de933a587a660c21a4b2516f936934db328ae44bbad7a4518ac5
-MODEL_BYTES=3427879136
-# Lets the model see pictures.
-VISION=gemma-4-E2B-it-mmproj-BF16.gguf
-VISION_URL=https://huggingface.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic-GGUF/resolve/e16997210b96c34c4dbd61a452765819db5f0c0e/$VISION
-VISION_SHA=d460bb51ce5115232a723a7366694c8ee70d8aa8f60159d182a1da0777d10db3
-VISION_BYTES=986833408
+# The same, when it came from a USB stick instead of the internet: see motor.py.
+STICK_IMAGE=max-lite-motor:${IMAGE##*:}
 # Finds the right passage in the documents.
 SEARCH=bge-m3-Q4_K_M.gguf
 SEARCH_URL=https://huggingface.co/gpustack/bge-m3-GGUF/resolve/2d48f1737679ad900d5c26c5aad5410e9c70fdca/$SEARCH
@@ -49,6 +41,32 @@ addresses() {
       *) say "  http://$ip:$PORT" ;;
     esac
   done
+}
+
+# The name of the engine in Docker, or nothing when it is not there.
+engine_image() {
+  local name
+  for name in "$IMAGE" "$STICK_IMAGE"; do
+    if docker image inspect "$name" >/dev/null 2>&1; then echo "$name"; return; fi
+  done
+}
+
+# Two at once do not fit in the memory. Stopped also after a restart, as with "stoppa".
+stop_other() {
+  local name stopped=""
+  for name in "$OTHER_ID.service" "$OTHER_ID-kod.socket"; do
+    if systemctl is-active --quiet "$name" 2>/dev/null || systemctl is-enabled --quiet "$name" 2>/dev/null; then
+      sudo systemctl disable --quiet --now "$name"
+      stopped=1
+    fi
+  done
+  for name in "$OTHER_ID-chatt" "$OTHER_ID-sok"; do
+    if [ -n "$(docker ps -q --filter "name=^$name\$")" ]; then
+      docker stop "$name" >/dev/null
+      stopped=1
+    fi
+  done
+  [ -z "$stopped" ] || say "$OTHER_NAME är stoppad, för båda får inte plats i minnet. Starta den igen med: $OTHER_ID starta"
 }
 
 # wait_for URL SECONDS

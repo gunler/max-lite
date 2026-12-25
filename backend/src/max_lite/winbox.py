@@ -18,7 +18,7 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
-NAME = "max-lite-007-sticka-kod"
+NAME = os.environ.get("MAX_LITE_BOX", "max-lite-sticka-kod")
 MEMORY = 300 * 1024 * 1024
 DISK = 64 * 1024 * 1024
 MAX_OUTPUT = 50_000

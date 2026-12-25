@@ -36,7 +36,7 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
       />
       <h1>Vi har inte setts förut. Har du koden?</h1>
       <p>
-        Skriv engångskoden som visades när MAX Lite startades eller installerades. En ny får du med <code>max-lite kod</code> på din Jetson,
+        Skriv engångskoden som visades när MAX Lite startades eller installerades. En ny får du med <code>max-lite-007 kod</code> på din Jetson,
         eller under Enheter på en enhet som redan är kopplad.
       </p>
       <form onSubmit={(event) => void submit(event)}>

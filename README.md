@@ -88,27 +88,27 @@ Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
 
 Skriptet skriver ut adressen och en engångskod. Samma steg uppdaterar eller lagar en befintlig installation. Samtal, minne, dokument och utseende rörs inte.
 
-Vid en uppdatering behålls den förra versionen tills den nya har svarat. Startar den nya inte, eller avbryts installationen, tas den förra tillbaka av sig själv. Vad som gick fel står då i `~/.local/share/max-lite/misslyckad-uppdatering.txt`.
+Vid en uppdatering behålls den förra versionen tills den nya har svarat. Startar den nya inte, eller avbryts installationen, tas den förra tillbaka av sig själv. Vad som gick fel står då i `~/.local/share/max-lite-007/misslyckad-uppdatering.txt`.
 
 ## Kommandon på din Jetson
 
 | Kommando | Vad det gör |
 |---|---|
-| `max-lite kod` | Ny engångskod för att koppla en enhet |
-| `max-lite status` | Visar om allt är igång, ledigt minne och adresserna |
-| `max-lite logg` | De senaste raderna i loggen |
-| `max-lite sandlada` | Provar att sandlådan för kod håller tätt |
-| `max-lite stoppa` / `starta` | Stänger av och frigör minnet, även efter omstart, och startar igen |
-| `max-lite kopia` | Sparar samtal, minne, dokument, bilder och utseende i en fil. Skriv en mapp efter för att välja plats |
-| `max-lite aterstall FIL` | Hämtar tillbaka allt från en sådan fil |
-| `max-lite sticka` | Gör eller uppdaterar en USB-sticka som kör utan installation |
-| `max-lite avinstallera` | Tar bort allt utom samtal, minne och dokument |
+| `max-lite-007 kod` | Ny engångskod för att koppla en enhet |
+| `max-lite-007 status` | Visar om allt är igång, ledigt minne och adresserna |
+| `max-lite-007 logg` | De senaste raderna i loggen |
+| `max-lite-007 sandlada` | Provar att sandlådan för kod håller tätt |
+| `max-lite-007 stoppa` / `starta` | Stänger av och frigör minnet, även efter omstart, och startar igen |
+| `max-lite-007 kopia` | Sparar samtal, minne, dokument, bilder och utseende i en fil. Skriv en mapp efter för att välja plats |
+| `max-lite-007 aterstall FIL` | Hämtar tillbaka allt från en sådan fil |
+| `max-lite-007 sticka` | Gör eller uppdaterar en USB-sticka som kör utan installation |
+| `max-lite-007 avinstallera` | Tar bort allt utom samtal, minne och dokument |
 
 ## Säkerhetskopia
-- Kör `max-lite kopia /sökväg/till/en/annan/disk`. Utan mapp hamnar filen i din hemmapp. Det går bra medan MAX Lite är igång.
-- Kör `max-lite aterstall FIL` för att hämta tillbaka allt. Hela kopian kontrolleras först, och inget ändras om den är skadad.
-- Kopian ersätter det du har. Det gamla flyttas till en egen mapp, `data-fore-…` i `~/.local/share/max-lite`, som du själv tar bort när allt ser rätt ut.
-- Kopplade enheter är inte med i kopian. De som är kopplade när du återställer förblir kopplade. På en ny Jetson kopplar du dem med `max-lite kod`.
+- Kör `max-lite-007 kopia /sökväg/till/en/annan/disk`. Utan mapp hamnar filen i din hemmapp. Det går bra medan MAX Lite är igång.
+- Kör `max-lite-007 aterstall FIL` för att hämta tillbaka allt. Hela kopian kontrolleras först, och inget ändras om den är skadad.
+- Kopian ersätter det du har. Det gamla flyttas till en egen mapp, `data-fore-…` i `~/.local/share/max-lite-007`, som du själv tar bort när allt ser rätt ut.
+- Kopplade enheter är inte med i kopian. De som är kopplade när du återställer förblir kopplade. På en ny Jetson kopplar du dem med `max-lite-007 kod`.
 - Kopian är inte krypterad. Den som har filen kan läsa allt.
 
 ## Personlighet och minne
@@ -146,39 +146,34 @@ Vid en uppdatering behålls den förra versionen tills den nya har svarat. Start
 - Jobb fortsätter efter en omstart. Stoppar du ett jobb försvinner också frågan.
 
 ## USB-sticka
-Stickan kör MAX Lite på en Jetson med JetPack 7, eller en dator med Windows, utan att något installeras. Program, modeller och data ligger på stickan.
+Stickan kör MAX Lite 007 på en dator med Windows eller en Jetson med JetPack 7, utan att något installeras. Program, modeller och data ligger på stickan. På en Jetson kan du också installera från den.
 
-Den vanliga MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
+MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`, och vara installerad på samma Jetson. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
 
-### Skapa en sticka på Windows
-Bygg `MAX-Lite-007-sticka.exe` med `scripts\paketera-installer.ps1`. Den är gjord för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation, administratör eller Jetson.
+### Skapa stickan på Windows
+Bygg `MAX-Lite-007-sticka.exe` med `scripts\paketera-installer.ps1`. Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
 
-1. Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT.
-2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna (4,9 GB) hämtas från huggingface.co och kontrolleras. Bryts det fortsätter det där det var nästa gång.
-3. Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite-007` på stickan och välj ett lösenord.
+1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
+2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och ghcr.io och kontrolleras, ungefär 5,7 GB. Bryts det fortsätter det där det var nästa gång.
+3. Klart. Samma sticka fungerar på både Windows och Jetson, och tar cirka 6,7 GB.
 
-- Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite redan där uppdateras det, och samtal och dokument finns kvar.
-- Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
-- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet.
-- Stickan fungerar bara på Windows. Ska den också köra på en Jetson följer du stegen nedan, med en sticka på minst 16 GB. Jetson-delen uppdateras inte av programmet.
+- Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite 007 redan där uppdateras både Windows- och Jetson-delen, och samtal och dokument finns kvar.
+- Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman skrivs ut när du bygger.
+- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet, tillsammans med motorns delar från `motor\docker` på en annan sticka.
 
-### Skapa eller komplettera en sticka på Jetson
-1. Använd en sticka på minst 16 GB, helst snabb USB 3, formaterad som exFAT.
-2. Sätt i den i en Jetson där MAX Lite är installerat, och kör `max-lite sticka`. Den formaterar inte, och annat på stickan rörs inte.
-3. Starta med `bash /sökväg/till/stickan/MAX-Lite-007/starta-jetson.sh`. Är MAX Lite igång på datorn, kör `max-lite stoppa` först.
-4. Stoppa med Ctrl+C, vänta på "Stoppat" och mata ut stickan.
+### På Windows
+Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite-007` på stickan och välj ett lösenord. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite 007, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
 
-**Lägg till Windows på stickan.** Sätt i den i Windows-datorn och byt `F:` mot stickans bokstav:
+### På Jetson
+Starta med `bash /sökväg/till/stickan/MAX-Lite-007/starta-jetson.sh` och välj:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\paketera-windows.ps1 -Sticka F:
-```
+1. **Kör från stickan.** Inget installeras. För att köra kod behövs administratörslösenordet vid varje start. Sandlådan läggs in tillfälligt och tas bort vid stopp. Stoppa med Ctrl+C, vänta på "Stoppat" och mata ut stickan.
+2. **Installera på den här datorn.** Modellerna och motorn kopieras från stickan, så inget internet behövs. Du får frågan om samtal, minne och dokument på stickan ska följa med. De läggs utan lösenord på datorn, och ändras inte på stickan. Är MAX Lite 007 redan installerad uppdateras den, och samtalen där är orörda.
 
-Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite-007` på stickan. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
-
-- Kör `max-lite sticka` igen för att uppdatera. Stickans samtal, minne och dokument rörs inte.
+- Installationen får adressen `:8087` och kommandot `max-lite-007`. Är MAX Lite igång stoppas den, för båda får inte plats i minnet. Byt med `max-lite-007 starta` och `max-lite starta`: den som startas stoppar den andra.
+- Vill du hoppa över frågan: `--kor` eller `--installera`.
 - Stickan har egna enheter och egna data. Inget synkas med installationen.
-- För att köra kod behövs administratörslösenordet vid varje start. Sandlådan läggs in tillfälligt och tas bort vid stopp.
+- `max-lite-007 sticka` på en Jetson gör eller uppdaterar också en sticka, men utan motorn för installation. Installerar du från en sådan hämtas motorn från internet.
 
 **Lösenord på stickan.** Första gången du startar från stickan, eller gör en ny, kan du välja ett lösenord. Då krypteras samtal, minne, dokument och bilder, och lösenordet behövs vid varje start.
 
@@ -186,12 +181,12 @@ Dubbelklicka sedan på `Starta-Windows` i mappen `MAX-Lite-007` på stickan. Gra
 - Byt med `starta-jetson.sh --byt-losenord` eller `Starta-Windows.cmd --byt-losenord`.
 - Program, modeller, loggar och filnamnens slumpade nummer är inte krypterade.
 - Har stickan använts utan lösenord kan rester av det gamla finnas kvar i minneskretsarna. Är det känsligt börjar du med en ny sticka.
-- Uppdatera både Jetson-delen och Windows-delen på stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
+- Uppdatera stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
 - Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
 
 ## Bra att veta
 - Trafiken är okrypterad HTTP. Använd den bara på ett nätverk du litar på.
-- Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite/data`.
+- Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite-007/data`.
 - Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
   sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
 - Ansluter du din mail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Svar går genom din mailleverantör när du trycker på Skicka. Lösenordet eller nyckeln ligger i en egen fil på din

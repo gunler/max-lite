@@ -1,4 +1,5 @@
-// Makes or updates a USB stick with MAX Lite on any 64-bit Windows 10 or 11. Nothing is
+// Makes or updates a USB stick with MAX Lite, for both Windows and Jetson, on any 64-bit
+// Windows 10 or 11. The names come from variant.sh and the engine from motor.txt. Nothing is
 // installed and nothing is formatted. The program is inside this file, and the models are
 // fetched from the addresses in gemensamt.sh and checked against the same checksums.
 // Built by scripts\paketera-installer.ps1 with the compiler in Windows, so only C# 5.
@@ -23,17 +24,24 @@ using System.Windows.Forms;
 class Problem : Exception { public Problem(string text) : base(text) { } }
 class Cancelled : Exception { }
 
+/// <summary>A file that is fetched: a model, or a part of the engine for the Jetson.</summary>
 class Model
 {
-    public string Name, Url, Sha;
+    public string Name, Url, Sha, Folder = "modeller", Text;
     public long Bytes;
 
     public static List<Model> All()
     {
-        using (var reader = new StreamReader(Resource("modeller.txt"), Encoding.UTF8))
+        return Lines("modeller.txt")
+            .Select(x => new Model { Name = x[0], Text = x[0], Url = x[1], Sha = x[2], Bytes = long.Parse(x[3]) })
+            .Concat(Engine.Parts()).ToList();
+    }
+
+    public static List<string[]> Lines(string resource)
+    {
+        using (var reader = new StreamReader(Resource(resource), Encoding.UTF8))
             return reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Split('|'))
-                .Select(x => new Model { Name = x[0], Url = x[1], Sha = x[2], Bytes = long.Parse(x[3]) }).ToList();
+                .Select(line => line.Split('|')).ToList();
     }
 
     public static Stream Resource(string name)
@@ -42,10 +50,49 @@ class Model
     }
 }
 
+/// <summary>The engine for the Jetson, from the image that an installation there uses. The parts are
+/// kept on the stick for installing, and the files in them are what runs from the stick.</summary>
+static class Engine
+{
+    public const string Type = "application/vnd.docker.distribution.manifest.v2+json";
+    static readonly List<string[]> lines = Model.Lines("motor.txt");
+    public static readonly string Image = lines[0][1], Repository = lines[0][2];
+    public static readonly string Host = "https://ghcr.io/";
+
+    /// <summary>The manifest, the settings and then the layers.</summary>
+    public static List<Model> Parts()
+    {
+        return lines.Where(x => x[0] == "blob").Select(x => new Model
+        {
+            Name = x[1], Sha = x[1], Bytes = long.Parse(x[2]), Folder = @"motor\docker", Text = "motorn till Jetson",
+            Url = Host + "v2/" + Repository + "/" + x[3] + "/sha256:" + x[1],
+        }).ToList();
+    }
+
+    public static List<Model> Files()
+    {
+        return lines.Where(x => x[0] == "fil").Select(x => new Model { Name = x[1], Sha = x[2], Bytes = long.Parse(x[3]) }).ToList();
+    }
+
+    /// <summary>Anyone gets one, for a few minutes, without an account.</summary>
+    public static string Token()
+    {
+        var request = (HttpWebRequest)WebRequest.Create(Host + "token?scope=repository:" + Repository + ":pull");
+        request.Timeout = 30000;
+        using (var response = request.GetResponse())
+        using (var reader = new StreamReader(response.GetResponseStream()))
+        {
+            var found = System.Text.RegularExpressions.Regex.Match(reader.ReadToEnd(), "\"token\"\\s*:\\s*\"([^\"]+)\"");
+            if (!found.Success) throw new IOException("ghcr.io svarade inte som väntat.");
+            return found.Groups[1].Value;
+        }
+    }
+}
+
 /// <summary>The work itself, without a window.</summary>
 class Maker
 {
-    const long ProgramRoom = 500L * 1000 * 1000;
+    const long ProgramRoom = 600L * 1000 * 1000;
     readonly string stick;
     readonly Action<string, double> report;
     public volatile bool Cancel;
@@ -56,7 +103,7 @@ class Maker
 
     public Maker(string target, Action<string, double> report)
     {
-        stick = Path.Combine(target, "MAX-Lite-007");
+        stick = Path.Combine(target, Variant.Folder);
         this.report = report;
     }
 
@@ -66,7 +113,7 @@ class Maker
         return Model.All().Sum(m => Size(At(m)) == m.Bytes ? 0 : m.Bytes - Math.Min(m.Bytes, Size(At(m) + ".del")));
     }
 
-    string At(Model model) { return Path.Combine(stick, "modeller", model.Name); }
+    string At(Model model) { return Path.Combine(stick, model.Folder, model.Name); }
 
     static long Size(string file) { return File.Exists(file) ? new FileInfo(file).Length : 0; }
 
@@ -77,12 +124,14 @@ class Maker
         {
             NotInUse();
             var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(stick))).AvailableFreeSpace;
-            var need = Missing() + ProgramRoom;
+            var need = Missing() + ProgramRoom + (EngineIsThere() ? 0 : Engine.Files().Sum(x => x.Bytes));
             if (free < need)
                 throw new Problem(string.Format("Det finns {0:0.0} GB ledigt på stickan men det behövs {1:0.0} GB.", free / 1e9, need / 1e9));
             Directory.CreateDirectory(Path.Combine(stick, "modeller"));
+            Directory.CreateDirectory(Path.Combine(stick, "motor", "docker"));
             // The models first: until the program is swapped, an old stick works as before.
             foreach (var model in Model.All()) Fetch(model);
+            UnpackEngine();
             Unpack();
             report("Klart!", 1);
         }
@@ -96,13 +145,13 @@ class Maker
         var python = Path.Combine(stick, "windows", "python", "python.exe");
         if (!File.Exists(python)) return;
         try { File.Open(python, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); }
-        catch (IOException) { throw new Problem("MAX Lite 007 körs från stickan. Stoppa det med Ctrl+C i fönstret och försök igen."); }
+        catch (IOException) { throw new Problem(Variant.Name + " körs från stickan. Stoppa det med Ctrl+C i fönstret och försök igen."); }
     }
 
     void Fetch(Model model)
     {
         string target = At(model), part = target + ".del", near = Path.Combine(Nearby, model.Name);
-        if (Size(target) == model.Bytes && Sum(target, "Kontrollerar " + model.Name, model.Bytes) == model.Sha) return;
+        if (Size(target) == model.Bytes && Sum(target, "Kontrollerar " + model.Text, model.Bytes) == model.Sha) return;
         if (Size(part) > model.Bytes) File.Delete(part);
         if (Size(near) == model.Bytes)
         {
@@ -112,13 +161,98 @@ class Maker
         }
         else Download(model, part);
         // Read from the stick itself: a worn or fake stick gives back something else.
-        if (Sum(part, "Kontrollerar " + model.Name, model.Bytes) != model.Sha)
+        if (Sum(part, "Kontrollerar " + model.Text, model.Bytes) != model.Sha)
         {
             File.Delete(part);
-            throw new Problem(model.Name + " blev skadad på vägen. Försök igen, eller prova en annan sticka.");
+            throw new Problem(model.Text + " blev skadad på vägen. Försök igen, eller prova en annan sticka.");
         }
         if (File.Exists(target)) File.Delete(target);
         File.Move(part, target);
+    }
+
+    string EngineAt(string end) { return Path.Combine(stick, "motor", "jetson" + end); }
+
+    bool EngineIsThere()
+    {
+        var version = Path.Combine(EngineAt(""), "version.txt");
+        return File.Exists(version) && File.ReadAllText(version).Trim() == Engine.Image
+            && Engine.Files().All(x => Size(Path.Combine(EngineAt(""), x.Name)) == x.Bytes);
+    }
+
+    /// <summary>Takes the files out of the layers. They are known by their checksums, not their names.</summary>
+    void UnpackEngine()
+    {
+        const string Checking = "Kontrollerar motorn till Jetson";
+        var files = Engine.Files();
+        if (EngineIsThere() && files.All(x => Sum(Path.Combine(EngineAt(""), x.Name), Checking, x.Bytes) == x.Sha)) return;
+        string fresh = EngineAt(".ny"), old = EngineAt(".bort"), work = Path.Combine(fresh, "del");
+        Remove(fresh);
+        Directory.CreateDirectory(fresh);
+        var left = files.GroupBy(x => x.Sha).ToDictionary(x => x.Key, x => x.ToList());
+        foreach (var layer in Engine.Parts().Skip(2))
+        {
+            using (var packed = File.OpenRead(At(layer)))
+            using (var tar = new GZipStream(packed, CompressionMode.Decompress))
+            {
+                var head = new byte[512];
+                while (Fill(tar, head, 512) == 512)
+                {
+                    Stop();
+                    report("Packar upp motorn till Jetson ...", (double)packed.Position / layer.Bytes);
+                    var digits = Encoding.ASCII.GetString(head, 124, 12).Trim('\0', ' ');
+                    long size = digits == "" ? 0 : Convert.ToInt64(digits, 8);
+                    bool wanted = (head[156] == '0' || head[156] == 0) && left.Values.Any(x => x[0].Bytes == size);
+                    var sha = Take(tar, size, wanted ? work : null, packed, layer.Bytes);
+                    Take(tar, (512 - size % 512) % 512, null, packed, layer.Bytes);
+                    List<Model> found;
+                    if (sha == null || !left.TryGetValue(sha, out found)) continue;
+                    foreach (var x in found) File.Copy(work, Path.Combine(fresh, x.Name));
+                    left.Remove(sha);
+                }
+            }
+        }
+        File.Delete(work);
+        if (left.Count > 0) throw new Problem("Motorn till Jetson är inte hel. Försök igen.");
+        foreach (var x in files)
+            if (Sum(Path.Combine(fresh, x.Name), Checking, x.Bytes) != x.Sha)
+                throw new Problem("Motorn till Jetson blev skadad på stickan. Försök igen, eller prova en annan sticka.");
+        File.WriteAllText(Path.Combine(fresh, "version.txt"), Engine.Image + "\n");
+        Remove(old);
+        if (Directory.Exists(EngineAt(""))) Directory.Move(EngineAt(""), old);
+        Directory.Move(fresh, EngineAt(""));
+        Remove(old);
+    }
+
+    /// <summary>Reads past so many bytes. With a file they are saved, and their checksum returned.</summary>
+    string Take(Stream from, long bytes, string file, Stream packed, long all)
+    {
+        var buffer = new byte[1 << 20];
+        using (var sha = file == null ? null : SHA256.Create())
+        using (var to = file == null ? Stream.Null : File.Create(file))
+        {
+            while (bytes > 0)
+            {
+                Stop();
+                int got = from.Read(buffer, 0, (int)Math.Min(buffer.Length, bytes));
+                if (got == 0) throw new Problem("Motorn till Jetson tog slut för tidigt. Försök igen.");
+                bytes -= got;
+                if (sha == null) continue;
+                to.Write(buffer, 0, got);
+                sha.TransformBlock(buffer, 0, got, null, 0);
+                report("Packar upp motorn till Jetson ...", (double)packed.Position / all);
+            }
+            if (sha == null) return null;
+            ((FileStream)to).Flush(true);
+            sha.TransformFinalBlock(buffer, 0, 0);
+            return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+        }
+    }
+
+    static int Fill(Stream from, byte[] buffer, int count)
+    {
+        int done = 0, got;
+        while (done < count && (got = from.Read(buffer, done, count - done)) > 0) done += got;
+        return done;
     }
 
     void Download(Model model, string part)
@@ -135,6 +269,12 @@ class Maker
                 request.Timeout = 30000;
                 request.ReadWriteTimeout = 60000;
                 if (before > 0) request.AddRange(before);
+                if (Server == null && model.Url.StartsWith(Engine.Host))
+                {
+                    // Not sent on to where the file really is: .NET leaves it out when it is redirected.
+                    request.Headers["Authorization"] = "Bearer " + Engine.Token();
+                    request.Accept = Engine.Type;
+                }
                 using (var response = (HttpWebResponse)request.GetResponse())
                 using (var from = response.GetResponseStream())
                 {
@@ -171,7 +311,7 @@ class Maker
             to.Write(buffer, 0, got);
             done += got;
             double speed = (done - begun) / Math.Max(1, clock.Elapsed.TotalSeconds);
-            report(string.Format("{0}{1}: {2:0.0} av {3:0.0} GB, cirka {4} kvar", what, model.Name, done / 1e9, model.Bytes / 1e9,
+            report(string.Format("{0}{1}: {2:0.0} av {3:0.0} GB, cirka {4} kvar", what, model.Text, done / 1e9, model.Bytes / 1e9,
                 Left((model.Bytes - done) / Math.Max(1, speed))), (double)done / model.Bytes);
         }
         to.Flush(true);
@@ -184,8 +324,8 @@ class Maker
 
     void Unpack()
     {
-        string now = Path.Combine(stick, "windows"), fresh = now + ".ny", old = now + ".bort";
-        Remove(fresh);
+        var parts = new[] { "windows", "program" }.Select(x => Path.Combine(stick, x)).ToList();
+        foreach (var part in parts) Remove(part + ".ny");
         using (var zip = new ZipArchive(Model.Resource("paket.zip"), ZipArchiveMode.Read))
         {
             int done = 0;
@@ -195,7 +335,8 @@ class Maker
                 report("Lägger in programmet ...", (double)done++ / zip.Entries.Count);
                 if (entry.FullName.EndsWith("/")) continue;
                 var name = entry.FullName.Replace('/', '\\');
-                var target = name.StartsWith("windows\\") ? Path.Combine(fresh, name.Substring(8)) : Path.Combine(stick, name + ".ny");
+                int slash = name.IndexOf('\\');
+                var target = Path.Combine(stick, slash < 0 ? name + ".ny" : name.Substring(0, slash) + ".ny" + name.Substring(slash));
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 using (var from = entry.Open())
                 using (var to = File.Create(target))
@@ -208,16 +349,19 @@ class Maker
         }
         // Whole and beside the old one: pulled out here, the stick still has one that works.
         NotInUse();
-        Remove(old);
-        if (Directory.Exists(now)) Directory.Move(now, old);
-        Directory.Move(fresh, now);
+        foreach (var part in parts)
+        {
+            Remove(part + ".bort");
+            if (Directory.Exists(part)) Directory.Move(part, part + ".bort");
+            Directory.Move(part + ".ny", part);
+        }
         foreach (var file in Directory.GetFiles(stick, "*.ny"))
         {
             var target = file.Substring(0, file.Length - 3);
             File.Delete(target);
             File.Move(file, target);
         }
-        Remove(old);
+        foreach (var part in parts) Remove(part + ".bort");
     }
 
     static void Remove(string folder) { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
@@ -302,12 +446,12 @@ class Stick
             {
                 if (!drive.IsReady || drive.DriveType != DriveType.Removable && !usb.Contains(drive.Name[0])) continue;
                 if (drive.Name == Path.GetPathRoot(Environment.SystemDirectory)) continue;
-                bool has = Directory.Exists(Path.Combine(drive.Name, "MAX-Lite-007", "windows"));
+                bool has = Directory.Exists(Path.Combine(drive.Name, Variant.Folder, "windows"));
                 all.Add(new Stick
                 {
                     Root = drive.Name,
                     Text = string.Format("{0} {1} – {2:0} GB, {3:0.0} GB ledigt{4}", drive.Name.TrimEnd('\\'), drive.VolumeLabel,
-                        drive.TotalSize / 1e9, drive.AvailableFreeSpace / 1e9, has ? " (har MAX Lite 007)" : ""),
+                        drive.TotalSize / 1e9, drive.AvailableFreeSpace / 1e9, has ? " (har " + Variant.Name + ")" : ""),
                 });
             }
             catch (IOException) { }
@@ -330,7 +474,7 @@ class Window : Form
     public Window()
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        Text = "MAX Lite 007 " + version.ToString(3) + " – skapa USB-sticka";
+        Text = Variant.Name + " " + version.ToString(3) + " – skapa USB-sticka";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -346,8 +490,8 @@ class Window : Form
         var title = new Label { Text = "Din egen assistent på en USB-sticka", Font = new Font("Segoe UI Semibold", 15), AutoSize = true };
         var text = new Label
         {
-            Text = "Sätt i en sticka på minst 8 GB, helst snabb USB 3 och formaterad som exFAT. Inget formateras, och det som redan finns på "
-                + "stickan rörs inte. Har den redan MAX Lite 007 uppdateras programmet, och samtal och dokument finns kvar.",
+            Text = "Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT. Den fungerar sedan på både Windows och Jetson. "
+                + "Inget formateras, och det som redan finns på stickan rörs inte. Har den redan " + Variant.Name + " uppdateras programmet, och samtal och dokument finns kvar.",
             AutoSize = true, MaximumSize = new Size(500, 0), Margin = new Padding(3, 8, 3, 14),
         };
         grid.Controls.Add(title); grid.SetColumnSpan(title, 2);
@@ -385,8 +529,8 @@ class Window : Form
         var stick = (Stick)sticks.SelectedItem;
         var work = new Maker(stick.Root, Report);
         var missing = work.Missing();
-        var question = "MAX Lite 007 läggs i " + stick.Root + "MAX-Lite-007. Annat på stickan rörs inte.\n\n"
-            + (missing > 0 ? string.Format("Upp till {0:0.0} GB modeller hämtas från huggingface.co. Bryts det fortsätter det nästa gång.\n\n", missing / 1e9) : "")
+        var question = Variant.Name + " läggs i " + stick.Root + Variant.Folder + ". Annat på stickan rörs inte.\n\n"
+            + (missing > 0 ? string.Format("Upp till {0:0.0} GB hämtas från huggingface.co och ghcr.io. Bryts det fortsätter det nästa gång.\n\n", missing / 1e9) : "")
             + "Vill du fortsätta?";
         if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         maker = work;
@@ -411,11 +555,12 @@ class Window : Form
         if (cancelled) { bar.Value = 0; status.Text = "Avbrutet. Det som är hämtat finns kvar till nästa gång."; return; }
         if (failed != null) { bar.Value = 0; status.Text = "Det blev inte klart."; MessageBox.Show(this, failed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         bar.Value = bar.Maximum;
-        status.Text = "Klart! Öppna mappen MAX-Lite-007 på stickan och dubbelklicka på Starta-Windows.";
-        var question = "Stickan är klar.\n\nStarta MAX Lite med Starta-Windows i mappen MAX-Lite-007. Då får du också välja ett lösenord. "
+        status.Text = "Klart! Öppna mappen " + Variant.Folder + " på stickan och dubbelklicka på Starta-Windows.";
+        var question = "Stickan är klar.\n\nPå Windows: starta med Starta-Windows i mappen " + Variant.Folder + ".\nPå Jetson: kör starta-jetson.sh i samma mapp. "
+            + "Där kan du också välja att installera.\n\nFörsta gången får du välja ett lösenord. "
             + "Mata ut stickan i Windows innan du drar ur den.\n\nVill du öppna mappen nu?";
         if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-            Process.Start("explorer.exe", "\"" + Path.Combine(stick.Root, "MAX-Lite-007") + "\"");
+            Process.Start("explorer.exe", "\"" + Path.Combine(stick.Root, Variant.Folder) + "\"");
     }
 
     /// <summary>From the thread that works, many times a second.</summary>
