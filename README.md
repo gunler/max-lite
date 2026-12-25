@@ -67,7 +67,7 @@ flowchart LR
 - **Kopplade enheter:** varje dator och mobil kopplas en gång med en engångskod.
 - **Snabb nog:** cirka 25 tokens per sekund på Jetson.
 
-**Läge:** version 1.2. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
+**Läge:** version 1.3. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson, även för att installera från den, och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
