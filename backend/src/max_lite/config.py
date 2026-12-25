@@ -21,7 +21,7 @@ SEARCH_MODEL = os.environ.get("MAX_LITE_SEARCH_MODEL", "bge-m3")
 LLM_MODEL = os.environ.get("MAX_LITE_LLM_MODEL", "chatt")
 #: On a phone every app reaches 127.0.0.1, so there the model wants a key.
 LLM_KEY = os.environ.get("MAX_LITE_LLM_KEY", "")
-#: Off on Android, which has neither the search model nor the vision model yet.
+#: Off on Android when the user chose the chat only, without the search and vision models.
 FILES = os.environ.get("MAX_LITE_FILES", "1") != "0"
 #: What the model runs on, in Swedish. Only the Android app fills it in, since it tests that itself.
 ENGINE = ""

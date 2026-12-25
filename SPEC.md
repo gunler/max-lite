@@ -131,8 +131,13 @@ Stopp efter varje etapp för Pers OK.
      och kraschar den senare tar processorn över. Resultatet står under Samtal.
      Uppmätt på Pers S24+ 2026-12-23: cirka 9,5 tokens/s med grafikkretsen och 8 med processorn. Jetson klarar 25.
      Lyft till samma version som Jetson, 1.3.0, 2026-12-25. Mail i chatten, Hotmail och egna mailservrar följer med.
-   - **7b. Bilder och dokument.** Bildtillägget, sökmodellen och PDF, om minnet räcker.
-   - **7c. Kod.** Kräver en sandlåda som håller på Android. Tills dess går kod att läsa och spara, men inte köra.
+   - **7b. Bilder och dokument.** Byggd 2026-12-25 (1.4.0): samma bildtillägg, sökmodell och PDF-läsare som på Windows, med kamera
+     och filval. Kräver 1,0 GB till att hämta. Den som vill väljer bara chatt.
+     Uppmätt på Windows, bara processorn, med samma motor. Eget minne: chatten 1,5 GB, bilder +0,85 GB (007 +1,3 GB),
+     sökmodellen 0,5 GB. Sökmodellen somnar efter 5 minuter och tar då 0,04 GB. Den vaknar på ett par sekunder.
+     Grafikkretsen måste läsa en provbild rätt, och snabbare än processorn, innan den används för bilder.
+     Inte uppmätt på telefonen än.
+   - **7c. Kod.** Behövs inte på telefonen (Per 2026-12-25). Kod går att läsa och spara, men inte köra.
 
    Modellen (4,1 GB) hämtas en gång från samma låsta adress som på Jetson. På en telefon når alla appar `127.0.0.1`, så där
    kräver modellservern en nyckel som slumpas vid varje start. Samtal och minne är undantagna från Googles säkerhetskopia.

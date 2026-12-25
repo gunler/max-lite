@@ -1,9 +1,9 @@
 ﻿<#
-Builds dist-android\MAX-Lite.apk, the app that runs everything on an Android phone.
+Builds dist-android\MAX-Lite.apk (or MAX-Lite-007.apk), the app that runs everything on an Android phone.
 Needs Node, uv, JDK 17 or later, Rust with the Android targets, and a folder with the Android SDK,
 the NDK and Gradle (see README). What is downloaded here is locked with checksums.
--Emulator builds for the emulator on a PC instead. llama.cpp has no such build, so its files
-must already be in <verktyg>\motor-x86_64.
+-Emulator builds for the emulator on a PC instead. llama.cpp and pypdfium2 have no such build, so
+their files must already be in <verktyg>\motor-x86_64 and <verktyg>\hamtat\hjul-x86_64.
 #>
 param([string]$Verktyg = 'D:\android-verktyg', [switch]$Emulator)
 $ErrorActionPreference = 'Stop'
@@ -73,9 +73,9 @@ try {
     Invoke-Step 'Beroenden' { uv export -q --frozen --no-dev --no-emit-project --no-hashes --no-annotate --no-header -o "$made\allt.txt" }
 } finally { Pop-Location }
 # The same versions as on the Jetson, but Pillow only has 11.0.0 for Android. The rest is for the
-# password on the stick and for PDF, which the app does not have.
+# password on the stick, which the app does not have.
 $packages = Get-Content "$made\allt.txt" |
-    Where-Object { $_ -notmatch '^(cffi|cryptography|pycparser|pypdfium2|sqlcipher3)==' } |
+    Where-Object { $_ -notmatch '^(cffi|cryptography|pycparser|sqlcipher3)==' } |
     ForEach-Object { $_ -replace '^pillow==.*', 'pillow==11.0.0' }
 if (($packages -match '^pydantic-core==') -ne 'pydantic-core==2.50.5') { throw 'pydantic-core har en ny version. Ändra den här också.' }
 $packages | Set-Content "$made\krav.txt" -Encoding ascii
@@ -131,6 +131,8 @@ $env:ANDROID_HOME = "$Verktyg\sdk"
 $buildPython = (uv python find 3.12).Replace('\', '/')
 $extra = @(if ($Emulator) { '-Pemulator' })
 Invoke-Step 'Appen' { & $gradle -p "$root\android" --no-daemon --console=plain -q "-PbuildPython=$buildPython" @extra assembleRelease }
-$name = if ($Emulator) { 'MAX-Lite-emulator.apk' } else { 'MAX-Lite.apk' }
+$variant = Get-Content "$root\installation\variant.sh" | Where-Object { $_ -match '^FOLDER=(\S+)$' } | ForEach-Object { $Matches[1] }
+if (-not $variant) { throw 'FOLDER saknas i installation\variant.sh.' }
+$name = if ($Emulator) { "$variant-emulator.apk" } else { "$variant.apk" }
 Copy-Item "$root\android\app\build\outputs\apk\release\app-release.apk" "$dist\$name" -Force
 Write-Host "Klart: dist-android\$name ($([math]::Round((Get-Item "$dist\$name").Length / 1MB, 1)) MB)"

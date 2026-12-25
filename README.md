@@ -196,9 +196,9 @@ Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh` och välj:
 - Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
 
 ## Android-telefon
-En app som kör chatten helt på telefonen, utan Jetson och utan internet. Dokument, bilder och att köra kod finns inte med än.
+En app som kör allt på telefonen, utan Jetson. Chatt, minne, bilder, dokument och bakgrundsjobb fungerar utan internet. Det enda som saknas är att köra kod.
 
-Du behöver Android 11 eller nyare, 64-bitars processor, minst 8 GB minne och 5 GB ledigt utrymme.
+Du behöver Android 11 eller nyare, 64-bitars processor, minst 8 GB minne och 6 GB ledigt utrymme. Har telefonen mindre än 12 GB minne kan det bli trångt med bilder och dokument.
 
 1. Bygg appen på Windows-datorn. Den hamnar i `dist-android\MAX-Lite.apk`:
 
@@ -207,9 +207,11 @@ Du behöver Android 11 eller nyare, 64-bitars processor, minst 8 GB minne och 5 
    ```
 
 2. Kopiera filen till telefonen, öppna den och tillåt installation från den appen.
-3. Öppna MAX Lite och tryck på **Hämta modellen**. Den är på 4,1 GB, så använd wifi. Bryts hämtningen fortsätter den där den var.
+3. Öppna MAX Lite och tryck på **Hämta**. Modellerna är på 5,1 GB, så använd wifi. Bryts hämtningen fortsätter den där den var. Vill du spara utrymme väljer du **Bara chatt** (4,1 GB). Då kan du lägga till bilder och dokument senare, längst ner under **☰**.
 
-Första gången mäter appen om processorn eller grafikkretsen är snabbast på din telefon och väljer den. Det tar någon minut. Resultatet står längst ner under **☰**. Den gör om provet när appen eller Android har uppdaterats.
+Tryck på **+** för att ta ett foto eller välja bilder och dokument.
+
+Första gången mäter appen om processorn eller grafikkretsen är snabbast på din telefon och väljer den. Det tar några minuter. Resultatet står längst ner under **☰**. Den gör om provet när appen eller Android har uppdaterats.
 
 Stäng av med **Stäng av** i notisen, eller svep bort appen. Då blir minnet ledigt. Samtal och minne finns bara i appen och försvinner om du avinstallerar den.
 

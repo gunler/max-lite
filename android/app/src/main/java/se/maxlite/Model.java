@@ -8,8 +8,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.List;
 
-/** The model file. Fetched once, from the locked address in installation/variant.sh. */
+/** A model file. Fetched once, from the locked address in installation. */
 final class Model {
     /** Why, in Swedish. Trying again at once does not help. */
     static final class Problem extends IOException {
@@ -26,13 +27,51 @@ final class Model {
     /** So the phone is not completely full afterwards. */
     private static final long SPARE_BYTES = 500_000_000L;
 
+    private final String what;
+    private final String address;
+    private final String checksum;
     private final File file;
     private final File part;
+    final long bytes;
 
-    Model(File folder) {
+    private Model(File folder, String what, String name, String address, String checksum, long bytes) {
         folder.mkdirs();
-        file = new File(folder, BuildConfig.MODEL);
-        part = new File(folder, BuildConfig.MODEL + ".del");
+        this.what = what;
+        this.address = address;
+        this.checksum = checksum;
+        this.bytes = bytes;
+        file = new File(folder, name);
+        part = new File(folder, name + ".del");
+    }
+
+    static Model chat(File folder) {
+        return new Model(folder, "chattmodellen", BuildConfig.MODEL, BuildConfig.MODEL_URL,
+                BuildConfig.MODEL_SHA, BuildConfig.MODEL_BYTES);
+    }
+
+    /** Sees pictures, together with the chat model. */
+    static Model vision(File folder) {
+        return new Model(folder, "bildmodellen", BuildConfig.VISION, BuildConfig.VISION_URL,
+                BuildConfig.VISION_SHA, BuildConfig.VISION_BYTES);
+    }
+
+    /** Finds the right passage in the documents. */
+    static Model search(File folder) {
+        return new Model(folder, "sökmodellen", BuildConfig.SEARCH, BuildConfig.SEARCH_URL,
+                BuildConfig.SEARCH_SHA, BuildConfig.SEARCH_BYTES);
+    }
+
+    static long left(List<Model> models) {
+        long left = 0;
+        for (Model model : models) if (!model.ready()) left += model.bytes - model.part.length();
+        return left;
+    }
+
+    static void check(List<Model> models) throws Problem {
+        long left = left(models);
+        if (left > 0 && models.get(0).file.getParentFile().getUsableSpace() < left + SPARE_BYTES) {
+            throw new Problem("Det behövs " + gb(left + SPARE_BYTES) + " GB ledigt på telefonen.");
+        }
     }
 
     File file() {
@@ -41,16 +80,12 @@ final class Model {
 
     /** It only gets its name after the checksum was right. */
     boolean ready() {
-        return file.length() == BuildConfig.MODEL_BYTES;
+        return file.length() == bytes;
     }
 
     void fetch(Progress progress) throws IOException, InterruptedException {
-        long left = BuildConfig.MODEL_BYTES - part.length();
-        if (part.getParentFile().getUsableSpace() < left + SPARE_BYTES) {
-            throw new Problem("Det behövs " + gb(left + SPARE_BYTES) + " GB ledigt på telefonen.");
-        }
         int failures = 0;
-        while (part.length() < BuildConfig.MODEL_BYTES) {
+        while (part.length() < bytes) {
             long before = part.length();
             try {
                 more(progress);
@@ -65,7 +100,7 @@ final class Model {
                 Thread.sleep(2_000L * failures);
             }
         }
-        if (!BuildConfig.MODEL_SHA.equals(sha(progress))) {
+        if (!checksum.equals(sha(progress))) {
             part.delete();
             throw new Problem("Filen blev fel på vägen. Hämta den igen.");
         }
@@ -75,7 +110,7 @@ final class Model {
     private void more(Progress progress) throws IOException, InterruptedException {
         long have = part.length();
         HttpURLConnection connection =
-                (HttpURLConnection) new URL(BuildConfig.MODEL_URL).openConnection();
+                (HttpURLConnection) new URL(address).openConnection();
         try {
             connection.setConnectTimeout(20_000);
             connection.setReadTimeout(30_000);
@@ -95,12 +130,12 @@ final class Model {
                 for (int n; (n = in.read(buffer)) > 0; ) {
                     if (Thread.interrupted()) throw new InterruptedException();
                     done += n;
-                    if (done > BuildConfig.MODEL_BYTES) break;
+                    if (done > bytes) break;
                     out.write(buffer, 0, n);
-                    progress.at("Hämtar modellen", done);
+                    progress.at("Hämtar " + what, done);
                 }
             }
-            if (done > BuildConfig.MODEL_BYTES) {
+            if (done > bytes) {
                 part.delete();
                 throw new Problem("Filen har fel storlek.");
             }
@@ -117,7 +152,7 @@ final class Model {
             for (int n; (n = in.read(buffer)) > 0; ) {
                 if (Thread.interrupted()) throw new InterruptedException();
                 digest.update(buffer, 0, n);
-                progress.at("Kontrollerar filen", done += n);
+                progress.at("Kontrollerar " + what, done += n);
             }
             StringBuilder hex = new StringBuilder();
             for (byte b : digest.digest()) hex.append(String.format("%02x", b));

@@ -7,8 +7,8 @@ import time
 _server = None
 
 
-def start(data: str, port: int, llm_url: str, key: str) -> None:
-    """Returns when the page can be opened."""
+def start(data: str, port: int, llm_url: str, search_url: str, key: str) -> None:
+    """Returns when the page can be opened. Without search_url there are no pictures and documents."""
     global _server
     os.environ.update(
         MAX_LITE_DATA=data,
@@ -16,7 +16,8 @@ def start(data: str, port: int, llm_url: str, key: str) -> None:
         MAX_LITE_PORT=str(port),
         MAX_LITE_LLM_URL=llm_url,
         MAX_LITE_LLM_KEY=key,
-        MAX_LITE_FILES="0",
+        MAX_LITE_FILES="1" if search_url else "0",
+        MAX_LITE_SEARCH_URL=search_url,
         # Nothing answers there: the app has no sandbox, so code can be read but not run.
         MAX_LITE_SANDBOX=os.path.join(data, "ingen-sandlada"),
     )

@@ -7,14 +7,20 @@ plugins {
 def made = file('bygge')
 def emulator = project.hasProperty('emulator')
 
-// The model is locked in one place, the same as for the Jetson and the stick.
+// The name, the models and what else tells the two MAX Lite apart: locked in one place, the same
+// as for the Jetson and the stick.
 def common = [:]
-file('../../installation/variant.sh').eachLine('UTF-8') { line ->
-    def m = line =~ /^(MODEL\w*)=(\S+)$/
-    if (m) common[m[0][1]] = m[0][2].replace('$MODEL', common['MODEL'] ?: '')
+['variant.sh', 'gemensamt.sh'].each { name ->
+    file("../../installation/$name").eachLine('UTF-8') { line ->
+        def m = line =~ /^(\w+)="?([^"]+)"?$/
+        if (m) common[m[0][1]] = m[0][2]
+    }
 }
-['MODEL', 'MODEL_URL', 'MODEL_SHA', 'MODEL_BYTES'].each {
-    if (!common[it]) throw new GradleException("$it is missing in installation/variant.sh")
+def models = ['MODEL', 'VISION', 'SEARCH']
+models.each { common["${it}_URL"] = common["${it}_URL"]?.replace('$' + it, common[it] ?: '') }
+def needed = ['NAME', 'ANDROID_ID', 'ANDROID_PORT'] + models.collectMany { [it, "${it}_URL", "${it}_SHA", "${it}_BYTES"] }
+needed.each {
+    if (!common[it] || common[it].contains('$')) throw new GradleException("$it is missing in installation")
 }
 def maxLite = (file('../../backend/src/max_lite/__init__.py').getText('UTF-8') =~ /__version__ = "([\d.]+)"/)[0][1]
 def (major, minor, patch) = maxLite.tokenize('.')*.toInteger()
@@ -25,17 +31,22 @@ android {
     ndkVersion = '29.0.14206865'
 
     defaultConfig {
-        applicationId = 'se.maxlite'
+        applicationId = common.ANDROID_ID
         minSdk = 30
         targetSdk = 36
         versionCode = major * 10000 + minor * 100 + patch
         versionName = maxLite
         ndk { abiFilters emulator ? 'x86_64' : 'arm64-v8a' }
         buildConfigField 'boolean', 'EMULATOR', "$emulator"
-        buildConfigField 'String', 'MODEL', "\"${common.MODEL}\""
-        buildConfigField 'String', 'MODEL_URL', "\"${common.MODEL_URL}\""
-        buildConfigField 'String', 'MODEL_SHA', "\"${common.MODEL_SHA}\""
-        buildConfigField 'long', 'MODEL_BYTES', "${common.MODEL_BYTES}L"
+        manifestPlaceholders = [name: common.NAME]
+        buildConfigField 'String', 'NAME', "\"${common.NAME}\""
+        buildConfigField 'int', 'PORT', common.ANDROID_PORT
+        models.each {
+            buildConfigField 'String', it, "\"${common[it]}\""
+            buildConfigField 'String', "${it}_URL", "\"${common["${it}_URL"]}\""
+            buildConfigField 'String', "${it}_SHA", "\"${common["${it}_SHA"]}\""
+            buildConfigField 'long', "${it}_BYTES", "${common["${it}_BYTES"]}L"
+        }
     }
     buildFeatures { buildConfig = true }
     buildTypes {
@@ -56,7 +67,7 @@ chaquopy {
     defaultConfig {
         version = '3.12'
         buildPython project.property('buildPython')
-        extractPackages 'max_lite'
+        extractPackages 'max_lite', 'pypdfium2', 'pypdfium2_raw'
         pip {
             options '--find-links', "$made/hjul"
             install '-r', "$made/krav.txt"

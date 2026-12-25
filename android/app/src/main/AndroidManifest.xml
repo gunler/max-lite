@@ -12,7 +12,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/ingen_kopia"
         android:icon="@drawable/ikon"
-        android:label="MAX Lite"
+        android:label="${name}"
         android:networkSecurityConfig="@xml/natverk"
         android:theme="@style/Tema">
         <activity

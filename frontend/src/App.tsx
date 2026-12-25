@@ -198,7 +198,7 @@ function Home({
 
   /** Pictures go with the question. Documents go to the library, and the question is about them. */
   async function addFiles(files: File[]) {
-    if (!takesFiles) return setFileProblem('Bilder och dokument finns inte i Android-appen än.');
+    if (!takesFiles) return setFileProblem('Bilder och dokument är inte hämtade. Du kan lägga till dem under Samtal.');
     setFileProblem('');
     setUploads((n) => n + files.length);
     let count = pictures.length;
@@ -412,6 +412,7 @@ function Home({
         current={chat.conversation}
         version={version}
         engine={engine}
+        takesFiles={takesFiles}
         refresh={chat.messages.length}
         onClose={() => setDrawer(false)}
         onOpen={(id) => {

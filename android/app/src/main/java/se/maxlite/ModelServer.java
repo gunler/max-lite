@@ -2,9 +2,15 @@ package se.maxlite;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.os.Build;
+import android.util.Base64;
 import android.util.Log;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,6 +44,7 @@ final class ModelServer {
     /** A usual turn: this much to read and this much to write. */
     private static final int READ_TOKENS = 500;
     private static final int WRITE_TOKENS = 150;
+    private static final String NUMBER = "47";
 
     /** Tokens per second. */
     private static final class Speed {
@@ -56,6 +63,7 @@ final class ModelServer {
 
     private final Context context;
     private final File model;
+    private final File vision;
     private final String key;
     private final Consumer<String> onEngine;
     private final SharedPreferences known;
@@ -63,11 +71,19 @@ final class ModelServer {
     private volatile Process running;
     private volatile boolean stopping;
     private volatile String device = PROCESSOR;
+    /** The graphics chip is also the best for pictures. */
+    private volatile boolean sees;
+    /** Seconds for a picture in the last test, or 0 when it was not read right. */
+    private double look;
 
-    /** onEngine is told what the model runs on, in Swedish, also when that changes. */
-    ModelServer(Context context, File model, String key, Consumer<String> onEngine) throws IOException {
+    /**
+     * onEngine is told what the model runs on, in Swedish, also when that changes.
+     * Without vision, which may be null, the model cannot see pictures.
+     */
+    ModelServer(Context context, File model, File vision, String key, Consumer<String> onEngine) throws IOException {
         this.context = context;
         this.model = model;
+        this.vision = vision;
         this.key = key;
         this.onEngine = onEngine;
         known = context.getSharedPreferences("motor", Context.MODE_PRIVATE);
@@ -79,8 +95,8 @@ final class ModelServer {
     }
 
     /** Has to be asked again after an update of the phone, which may bring another driver. */
-    private static String thisPhone() {
-        return BuildConfig.VERSION_CODE + " " + Build.FINGERPRINT;
+    private String thisPhone() {
+        return BuildConfig.VERSION_CODE + (vision == null ? " " : " bilder ") + Build.FINGERPRINT;
     }
 
     boolean tested() {
@@ -89,6 +105,7 @@ final class ModelServer {
 
     /** Takes a minute or two, once. */
     void test() throws IOException, InterruptedException {
+        sees = false;
         String gpu = graphics();
         if (gpu.equals(known.getString("provar", null))) {
             Log.w(TAG, "the last test of " + gpu + " never ended");
@@ -100,10 +117,14 @@ final class ModelServer {
             return;
         }
         Speed slow = measure(PROCESSOR);
+        double slowLook = look;
         // If the phone goes down with it, the next start sees this.
         known.edit().putString("provar", gpu).commit();
         Speed fast = measure(gpu);
         if (stopping) throw new InterruptedException(); // says nothing about the phone
+        // Pictures are a test of their own: a graphics chip can write well and still see wrong.
+        sees = look > 0 && (slowLook == 0 || look < slowLook);
+        if (vision != null) Log.i(TAG, "a picture took " + slowLook + " s, and " + look + " s on " + gpu);
         if (fast == null) {
             choose(PROCESSOR, "Processorn" + words(slow) + ". Grafikkretsen klarade inte provet.");
         } else if (slow != null && slow.seconds() <= fast.seconds()) {
@@ -120,13 +141,13 @@ final class ModelServer {
 
     private void choose(String device, String words) {
         Log.i(TAG, "engine: " + words);
-        known.edit().putString("telefon", thisPhone()).putString("enhet", device)
+        known.edit().putString("telefon", thisPhone()).putString("enhet", device).putBoolean("ser", sees)
                 .putString("ord", words).remove("provar").commit();
     }
 
     /** Snapdragon has OpenCL made for it. The others have Vulkan. */
     private String graphics() throws IOException, InterruptedException {
-        Process process = builder(List.of("--list-devices")).start();
+        Process process = builder(context, key, List.of("--list-devices")).start();
         String vulkan = "";
         String opencl = "";
         Thread guard = endAfter(process, 30);
@@ -149,7 +170,9 @@ final class ModelServer {
 
     /** Null when it did not load, or does not answer as it should. */
     private Speed measure(String device) throws IOException, InterruptedException {
-        Process process = builder(serverArguments(device)).start();
+        look = 0;
+        boolean gpu = !device.isEmpty();
+        Process process = builder(context, key, serverArguments(device, gpu)).start();
         running = process;
         new Thread(() -> log(process), "prov").start();
         try {
@@ -159,9 +182,7 @@ final class ModelServer {
                 Thread.sleep(250);
             }
             // The first answer also makes the phone build the programs for the graphics chip.
-            JSONObject first = ask("Vad heter Sveriges huvudstad? Svara med ett ord.", 12);
-            String said = first.getJSONArray("choices").getJSONObject(0)
-                    .getJSONObject("message").getString("content");
+            String said = said(ask("Vad heter Sveriges huvudstad? Svara med ett ord.", 12));
             if (!said.toLowerCase(Locale.ROOT).contains("stockholm")) {
                 Log.w(TAG, "wrong answer from " + device + ": " + said);
                 return null;
@@ -174,7 +195,9 @@ final class ModelServer {
             JSONObject timings = ask(text.toString(), 48).getJSONObject("timings");
             Speed speed = new Speed(timings.getDouble("prompt_per_second"),
                     timings.getDouble("predicted_per_second"));
-            return speed.read > 0 && speed.write > 0 ? speed : null;
+            if (speed.read <= 0 || speed.write <= 0) return null;
+            if (vision != null) look = lookAtPicture();
+            return speed;
         } catch (IOException | JSONException err) {
             Log.w(TAG, "the test failed on " + (device.isEmpty() ? "the processor" : device), err);
             return null;
@@ -182,6 +205,36 @@ final class ModelServer {
             running = null;
             end(process);
         }
+    }
+
+    private double lookAtPicture() {
+        Bitmap picture = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(picture);
+        canvas.drawColor(Color.WHITE);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(220);
+        canvas.drawText(NUMBER, 190, 310, paint);
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        picture.compress(Bitmap.CompressFormat.PNG, 100, file);
+        String address = "data:image/png;base64," + Base64.encodeToString(file.toByteArray(), Base64.NO_WRAP);
+        long begun = System.nanoTime();
+        try {
+            JSONArray content = new JSONArray()
+                    .put(new JSONObject().put("type", "image_url")
+                            .put("image_url", new JSONObject().put("url", address)))
+                    .put(new JSONObject().put("type", "text")
+                            .put("text", "Vilket tal står på bilden? Svara bara med talet."));
+            String said = said(ask(content, 12));
+            if (said.contains(NUMBER)) return (System.nanoTime() - begun) / 1e9;
+            Log.w(TAG, "saw the picture as: " + said);
+        } catch (IOException | JSONException err) {
+            Log.w(TAG, "the picture was not read", err);
+        }
+        return 0;
+    }
+
+    private static String said(JSONObject answer) throws JSONException {
+        return answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
     }
 
     private boolean healthy() {
@@ -199,9 +252,10 @@ final class ModelServer {
         }
     }
 
-    private JSONObject ask(String text, int tokens) throws IOException, JSONException {
+    /** The question is a text, or a list with a picture in it. */
+    private JSONObject ask(Object question, int tokens) throws IOException, JSONException {
         JSONObject body = new JSONObject()
-                .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", text)))
+                .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", question)))
                 .put("max_tokens", tokens).put("temperature", 0)
                 .put("chat_template_kwargs", new JSONObject().put("enable_thinking", false));
         HttpURLConnection connection =
@@ -224,8 +278,9 @@ final class ModelServer {
 
     void start() throws IOException {
         device = known.getString("enhet", PROCESSOR);
+        sees = known.getBoolean("ser", false);
         onEngine.accept(known.getString("ord", ""));
-        Process first = builder(serverArguments(device)).start();
+        Process first = builder(context, key, serverArguments(device, sees)).start();
         running = first;
         new Thread(() -> watch(first), "chatt").start();
     }
@@ -249,7 +304,7 @@ final class ModelServer {
                     return;
                 }
                 Thread.sleep(1_000);
-                process = builder(serverArguments(device)).start();
+                process = builder(context, key, serverArguments(device, sees)).start();
                 running = process;
                 if (stopping) process.destroy();
             } catch (IOException | InterruptedException err) {
@@ -266,7 +321,7 @@ final class ModelServer {
         if (process != null) process.destroy();
     }
 
-    private List<String> serverArguments(String device) {
+    private List<String> serverArguments(String device, boolean seesOnDevice) {
         List<String> all = new ArrayList<>(List.of("-m", model.getPath(), "--alias", "chatt",
                 "--host", "127.0.0.1", "--port", String.valueOf(port), "--parallel", "1",
                 "--cache-ram", "0", "--ctx-size", "36864", "--jinja", "--lazy-mode", "on",
@@ -275,11 +330,15 @@ final class ModelServer {
         all.addAll(device.isEmpty()
                 ? List.of("--device", "none", "--n-gpu-layers", "0")
                 : List.of("--device", device, "--n-gpu-layers", "999"));
+        if (vision != null) {
+            all.addAll(List.of("--mmproj", vision.getPath()));
+            if (device.isEmpty() || !seesOnDevice) all.add("--no-mmproj-offload");
+        }
         return all;
     }
 
     /** Android only runs programs from the folder with the libraries of the app. */
-    private ProcessBuilder builder(List<String> arguments) {
+    static ProcessBuilder builder(Context context, String key, List<String> arguments) {
         String folder = context.getApplicationInfo().nativeLibraryDir;
         List<String> command = new ArrayList<>(List.of(folder + "/libllama-server.so"));
         command.addAll(arguments);
@@ -299,7 +358,7 @@ final class ModelServer {
         return new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
     }
 
-    private static void log(Process process) {
+    static void log(Process process) {
         try (BufferedReader lines = reader(process)) {
             for (String line; (line = lines.readLine()) != null; ) Log.i(TAG, line);
         } catch (IOException err) {
@@ -327,7 +386,7 @@ final class ModelServer {
     }
 
     /** The slow cores only hold the fast ones back. */
-    private static int threads() {
+    static int threads() {
         return Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
     }
 

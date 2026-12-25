@@ -10,6 +10,7 @@ export function Drawer({
   current,
   version,
   engine,
+  takesFiles,
   refresh,
   onClose,
   onOpen,
@@ -20,6 +21,8 @@ export function Drawer({
   version: string;
   /** What the model runs on. Only the Android app knows. */
   engine: string;
+  /** False in the Android app without the models for pictures and documents. */
+  takesFiles: boolean;
   /** Changes when the list may be out of date. */
   refresh: unknown;
   onClose: () => void;
@@ -142,6 +145,11 @@ export function Drawer({
         </ul>
         {found?.length === 0 && <p className="muted">{search ? 'Inget samtal matchar.' : 'Inga samtal än.'}</p>}
         {open && <Devices />}
+        {window.maxLiteAndroid && version && !takesFiles && (
+          <button type="button" onClick={() => window.maxLiteAndroid?.addFiles()}>
+            Lägg till bilder och dokument
+          </button>
+        )}
         <p className="muted version">
           MAX Lite {version}
           {engine && (
