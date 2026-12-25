@@ -74,7 +74,7 @@ Det finns också en annan version, **[MAX Lite 007](https://github.com/gunler/ma
 
 - Modellen avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga eller fel, så du får själv bedöma dem.
 - Den har egna samtal, inloggningar och kommandon, och kan ligga bredvid MAX Lite på samma [USB-sticka](#usb-sticka) och samma Jetson.
-- Den finns på grenen `MAX-Lite-007` och har ingen färdig nedladdning. Du bygger den själv med `scripts\paketera-installer.ps1` på den grenen.
+- Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.0-007). Koden finns på grenen `MAX-Lite-007`.
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
