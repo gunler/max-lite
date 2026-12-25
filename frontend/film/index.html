@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="sv" data-motion="full">
+  <meta charset="utf-8" />
+  <title>MAX Lite, filmen</title>
+  <style>
+    :root { --state-working-glow: #e3c766; --state-waiting-glow: #e3c766; }
+    * { transition: none !important; box-sizing: border-box; }
+    body { margin: 0; background: #050b16; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
+    #film { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+    .fill { position: absolute; inset: 0; }
+    .mid { display: flex; align-items: center; justify-content: center; text-align: center; }
+    .big { font-family: 'Segoe UI Black', 'Segoe UI'; font-weight: 900; letter-spacing: -0.03em; line-height: 1; }
+    .gold { background: linear-gradient(100deg, #f7dc7a, #d9a92b 60%, #f7dc7a); -webkit-background-clip: text; color: transparent; }
+    .shot { position: absolute; background: #0a1424; border-radius: 22px; overflow: hidden; border: 2px solid #e3c76655; box-shadow: 0 60px 140px #000c, 0 0 90px #e3c76630; }
+    .shot img { display: block; width: 100%; }
+    svg { overflow: visible; }
+  </style>
+  <div id="film"></div>
+  <script type="module" src="./film.tsx"></script>
+</html>

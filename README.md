@@ -11,6 +11,10 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 
 [Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
 
+<a href="docs/film/max-lite.mp4"><img src="docs/film/max-lite.gif" width="640" alt="Klipp ur reklamfilmen för MAX Lite"></a>
+
+[Se filmen med ljud](docs/film/max-lite.mp4) (38 sekunder)
+
 <img src="docs/bilder/chatt.png" width="860" alt="MAX Lite svarar på en fråga om ett dokument och visar källorna under svaret">
 
 </div>
