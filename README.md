@@ -9,7 +9,7 @@
 Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [007](#max-lite-007) · [Kravspec](SPEC.md)
 
 <a href="docs/film/max-lite.mp4"><img src="docs/film/max-lite.gif" width="640" alt="Klipp ur reklamfilmen för MAX Lite"></a>
 
@@ -68,6 +68,13 @@ flowchart LR
 - **Snabb nog:** cirka 25 tokens per sekund på Jetson.
 
 **Läge:** version 1.3. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson, även för att installera från den, och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
+
+## MAX Lite 007
+Det finns också en annan version, **[MAX Lite 007](https://github.com/gunler/max-lite/tree/MAX-Lite-007)**. Den har samma funktioner, men med en ocensurerad modell (Gemma 4 E2B) och ett utseende med spioner och inkognitotema.
+
+- Modellen avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga eller fel, så du får själv bedöma dem.
+- Den har egna samtal, inloggningar och kommandon, och kan ligga bredvid MAX Lite på samma [USB-sticka](#usb-sticka) och samma Jetson.
+- Den finns på grenen `MAX-Lite-007` och har ingen färdig nedladdning. Du bygger den själv med `scripts\paketera-installer.ps1` på den grenen.
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
