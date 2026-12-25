@@ -21,7 +21,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 |---|---|---|
 | **Modell** | Nemotron 3.5 Bolt E2B | Gemma 4 E2B, ocensurerad |
 | **Utseende** | Sjömän och andra figurer, ljust och mörkt | Spioner i förklädnad, bara mörkt |
-| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | Byggs från den här grenen |
+| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | [MAX Lite 007 1.3.0](https://github.com/gunler/max-lite/releases/tag/v1.3.0-007) |
 | **Kommando på Jetson** | `max-lite` | `max-lite-007` |
 
 > [!WARNING]
@@ -165,14 +165,14 @@ Stickan kör MAX Lite 007 på en dator med Windows eller en Jetson med JetPack 7
 MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`, och vara installerad på samma Jetson. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
 
 ### Skapa stickan på Windows
-Bygg `MAX-Lite-007-sticka.exe` med `scripts\paketera-installer.ps1`. Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
+Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.0-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
 
 1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
 2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och ghcr.io och kontrolleras, ungefär 5,7 GB. Bryts det fortsätter det där det var nästa gång.
 3. Klart. Samma sticka fungerar på både Windows och Jetson, och tar cirka 6,7 GB.
 
 - Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite 007 redan där uppdateras både Windows- och Jetson-delen, och samtal och dokument finns kvar.
-- Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman skrivs ut när du bygger.
+- Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
 - Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet, tillsammans med motorns delar från `motor\docker` på en annan sticka.
 
 ### På Windows
