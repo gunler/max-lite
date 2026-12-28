@@ -19,6 +19,7 @@ import { Setup } from './Setup';
 import { useChat } from './useChat';
 import { useDocuments } from './useDocuments';
 import { useJobs } from './useJobs';
+import { ServerChoice } from './ServerChoice';
 import { useMail } from './useMail';
 import { useProfile } from './useProfile';
 
@@ -56,6 +57,7 @@ function useModel() {
     version: '',
     sandbox: false,
   });
+  const again = useRef(() => {});
   useEffect(() => {
     let timer = 0;
     let gone = false;
@@ -68,6 +70,7 @@ function useModel() {
       timer = window.setTimeout(() => void check(), next?.model === 'ready' ? 30_000 : 4_000);
     };
     const shown = () => void check();
+    again.current = shown;
     void check();
     document.addEventListener('visibilitychange', shown);
     return () => {
@@ -76,7 +79,7 @@ function useModel() {
       document.removeEventListener('visibilitychange', shown);
     };
   }, []);
-  return now;
+  return { ...now, check: () => again.current() };
 }
 
 function Home({
@@ -90,7 +93,7 @@ function Home({
 }) {
   const profile = known ?? DEFAULT_PROFILE;
   const chat = useChat();
-  const { model, version, sandbox } = useModel();
+  const { model, version, sandbox, check } = useModel();
   const [text, setText] = useState('');
   const [think, setThink] = useState(false);
   /** Stays on until it is turned off, and is always off in a new window. */
@@ -235,6 +238,17 @@ function Home({
   useEffect(() => {
     atEnd.current = true;
   }, [chat.conversation]);
+
+  if (model === 'unset') {
+    return (
+      <main className="pair">
+        <Mascot accent={profile?.accent ?? DEFAULT_PROFILE.accent} accessory={profile?.accessory ?? DEFAULT_PROFILE.accessory} size={170} status="listening" />
+        <h1>Var finns min uppdragsgivare?</h1>
+        <p>Skriv adressen till servern som kör modellen, till exempel Ollama eller LM Studio på din dator.</p>
+        <ServerChoice onSaved={check} />
+      </main>
+    );
+  }
 
   return (
     <div

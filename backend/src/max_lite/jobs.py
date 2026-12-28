@@ -113,6 +113,10 @@ class Jobs:
         self._task: asyncio.Task[None] | None = None
         self._now: tuple[db.Row, asyncio.Task[None]] | None = None
 
+    @property
+    def busy(self) -> bool:
+        return self._now is not None
+
     def start(self) -> None:
         with db.connect() as con:
             con.execute("UPDATE jobs SET state = 'waiting' WHERE state = 'running'")

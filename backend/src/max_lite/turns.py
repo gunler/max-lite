@@ -7,6 +7,7 @@ There is one model, so turns wait for each other.
 
 import asyncio
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator
 from datetime import date
@@ -56,8 +57,18 @@ class Turn:
         self.finished = False
         self.task: asyncio.Task[None] | None = None
         self._news = asyncio.Event()
+        #: For the face on the LED matrix.
+        self.state = "queued"
+        self.letters = 0
+        self.ended = 0.0
 
     def emit(self, event: Event, last: bool = False) -> None:
+        if event["type"] == "state":
+            self.state = str(event["value"])
+        elif event["type"] == "text":
+            self.letters += len(str(event["value"]))
+        elif last:
+            self.state, self.ended = str(event["state"]), time.monotonic()
         self.events.append(event)
         self.finished = self.finished or last
         self._news.set()
@@ -84,6 +95,17 @@ class Turns:
 
     def get(self, turn_id: str) -> Turn | None:
         return self._all.get(turn_id)
+
+    def doing(self, after: float) -> tuple[str, int] | None:
+        """What the chat is up to, or how it went for `after` seconds, and how much is said."""
+        active = [turn for turn in self._all.values() if not turn.finished]
+        if active:  # the one that has the model, before those that wait for it
+            turn = min(active, key=lambda turn: turn.state == "queued")
+            return turn.state, turn.letters
+        last = max(reversed(self._all.values()), key=lambda turn: turn.ended, default=None)
+        if last is None or time.monotonic() - last.ended > after or last.state == "stopped":
+            return None
+        return ("error" if last.state == "error" else "done"), 0
 
     def active_in(self, conversation_id: str) -> Turn | None:
         for turn in self._all.values():

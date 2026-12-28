@@ -1,49 +1,30 @@
-MAX Lite 007 på USB-sticka
-==========================
+MAX LITE 007 PÅ ARDUINO UNO Q
 
-Program, modeller, samtal, minne och dokument ligger på stickan. Inget
-installeras på datorn, om du inte väljer det på en Jetson.
+Inga modeller körs på kortet. Det behövs en server med OpenAI:s API på nätverket, till
+exempel Ollama eller LM Studio på din dator.
 
-PÅ JETSON (JetPack 7, 8 GB minne)
-1. Sätt i stickan och öppna en terminal.
-2. Skriv: bash , ett mellanslag, och dra sedan in filen starta-jetson.sh
-   i fönstret. Tryck Enter.
-3. Välj 1 för att köra från stickan, eller 2 för att installera.
-   Installationen tar allt från stickan och behöver inget internet. Du får
-   frågan om samtalen på stickan ska följa med.
-4. Öppna adressen som visas och skriv in engångskoden.
-Efter en installation sköts den med kommandot max-lite-007
+INSTALLERA ELLER UPPDATERA
+1. Kopiera max-lite-uno-q.tar.gz till kortet, till exempel med scp.
+2. På kortet:  tar xzf max-lite-uno-q.tar.gz && bash max-lite-uno-q/installera.sh
+   Det frågar efter kortets lösenord. Ingenting hämtas från internet.
+3. Öppna adressen som visas och skriv engångskoden.
+4. Skriv adressen till servern, till exempel 192.168.1.20:11434, och välj modell.
+Samma kommando igen lagar eller uppdaterar. Samtal, minne och dokument är orörda.
 
-STARTA PÅ WINDOWS (10 eller 11, minst 8 GB minne, helst 16)
-1. Sätt i stickan och öppna mappen MAX-Lite-007.
-2. Dubbelklicka på Starta-Windows.
-3. Webbläsaren öppnas när allt är klart. Skriv in engångskoden från fönstret.
-Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn.
-Bara den här datorn når MAX Lite. Ska mobilen också göra det, starta från en
-terminal med: Starta-Windows.cmd --natverk
-
-TILLSAMMANS MED MAX LITE
-Den ligger i mappen MAX-Lite och den här i MAX-Lite-007. De har egna samtal,
-minnen, dokument och lösenord, och märker inte av varandra.
-På Windows kan båda vara igång samtidigt om minnet räcker, cirka 5 GB var.
-På Jetson får bara en i taget plats. Är båda installerade byter du med
-max-lite-007 starta
-max-lite starta
-
-STOPPA
-Tryck Ctrl+C i fönstret. Vänta på "Stoppat" och mata sedan ut stickan.
-Dras den ur för tidigt kan samtal gå förlorade.
-
-KOD
-På Windows provas sandlådan själv vid varje start. På Jetson:
-Vill du kunna köra kod frågar starten efter administratörslösenordet.
-Sandlådan läggs då in tillfälligt, och försvinner när du stoppar.
+SERVERN
+Den måste ta emot anrop från nätverket. Ollama: OLLAMA_HOST=0.0.0.0. LM Studio: slå på
+"Serve on Local Network". Ge modellen minst 32 000 tokens i kontext, annars kapas långa
+samtal. I Ollama heter det OLLAMA_CONTEXT_LENGTH.
+Vill du söka i dokument på innebörd och inte bara på ord: ladda ner bge-m3 där också.
 
 OBS
-Utan lösenord kan den som hittar stickan läsa allt på den. Du får välja ett
-lösenord när du startar. Glömmer du det går inget att få tillbaka.
-Byt lösenord genom att starta med: --byt-losenord
+Det du skriver, dina dokument och din mail skickas till servern du väljer.
+Trafiken är okrypterad, så använd det bara på ett nätverk du litar på.
 
-LICENSER
-MAX Lite är fri programvara (MIT). Licenserna för Windows-delen står i
-LICENSER.txt.
+ANSIKTET
+LED-matrisen visar vad MAX gör, rättvänt när USB-C sitter åt höger. Sitter kortet åt andra
+hållet: max-lite-007 ansikte vand
+Startar du en annan Arduino-app försvinner ansiktet. Lägg tillbaka det: max-lite-007 ansikte
+
+KOMMANDON
+max-lite-007 visar alla. Ny engångskod: max-lite-007 kod

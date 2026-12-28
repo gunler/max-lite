@@ -5,6 +5,7 @@ import { ApiError, api, words } from './api';
 import type { Memory, Profile } from './api';
 import { Mascot } from './figure/Mascot';
 import { LookFields, ToneFields } from './ProfileFields';
+import { ServerChoice } from './ServerChoice';
 
 export function Settings({
   open,
@@ -55,6 +56,10 @@ export function Settings({
           <NameField key={profile.name} name={profile.name} onSave={(name) => onChange({ name })} />
           <LookFields profile={profile} onChange={onChange} />
           <ToneFields profile={profile} onChange={onChange} />
+          <section className="memories" aria-labelledby="server">
+            <h2 id="server">Server</h2>
+            <ServerChoice />
+          </section>
           <Memories onMemories={onMemories} />
         </div>
       )}

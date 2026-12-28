@@ -149,6 +149,24 @@ def test_the_open_instruction_is_left_out_when_something_was_found():
     assert prompt.OPEN not in start(last="Mailet och frågan")
 
 
+def test_the_model_is_reminded_of_the_memories_when_the_question_is_about_the_user():
+    def last(question, memories=({"text": "Hunden heter Bosse."},), **more):
+        rows = [{"role": "user", "content": question}]
+        return prompt.build(rows, date.today(), profile.get(), list(memories), **more)[-1][
+            "content"
+        ]
+
+    assert last("Vad heter min hund?").endswith(prompt.RECALL)
+    assert last("Hej!") == "Hej!"
+    assert last("Vad heter min hund?", memories=()) == "Vad heter min hund?"
+    assert prompt.RECALL not in last("Vad står det i mitt mail?", last="Mailet och frågan")
+
+
+def test_the_model_knows_that_the_talk_leaves_the_board():
+    start = prompt.system(date.today(), profile.get(), [])
+    assert "stannar där" not in start and "skickas också till en server" in start
+
+
 def test_a_look_from_the_ordinary_max_lite_becomes_a_disguise():
     profile.save("Bosse", "#c9a227", "sailor-cap", "lekfull")
     now = profile.get()

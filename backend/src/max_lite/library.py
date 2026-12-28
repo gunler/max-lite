@@ -17,13 +17,15 @@ from collections import Counter
 from functools import partial
 from pathlib import Path
 
-from max_lite import config, db, llm, pictures, reading, vault
+from max_lite import config, db, llm, pictures, reading, server, vault
 from max_lite.model import Model
 
 logger = logging.getLogger(__name__)
 
 EMBED_AT_ONCE = 8
 RETRY_S = 10
+#: In the queue, instead of a document.
+RENEW = ""
 #: Everyday words say nothing about the subject, and drown the good matches.
 COMMON_WORDS = frozenset(
     "alla att av bli blir de dem den det detta dig din du där eller en ett man men mig min mitt "
@@ -138,8 +140,18 @@ class Library:
         _update(document_id, state="waiting", problem="", done=0, total=0)
         self._queue.put_nowait(document_id)
 
+    def renew(self) -> None:
+        """After a change of server. Takes its turn among the documents."""
+        global _everyday
+        _everyday = []
+        self._queue.put_nowait(RENEW)
+
     async def _run(self) -> None:
-        # The search model may still be loading, so this can take a few tries.
+        await self._renew()
+        await self._work()
+
+    async def _renew(self) -> None:
+        # The server may be off, so this can take a few tries.
         while True:
             try:
                 await _renew_vectors()
@@ -150,11 +162,14 @@ class Library:
             except Exception:
                 logger.exception("could not renew the vectors")
                 break
-        await self._work()
 
     async def _work(self) -> None:
         while True:
-            document = get(await self._queue.get())
+            document_id = await self._queue.get()
+            if document_id == RENEW:
+                await self._renew()
+                continue
+            document = get(document_id)
             if document is None:  # removed while it waited
                 continue
             try:
@@ -191,7 +206,14 @@ class Library:
         passages = reading.split(pages)
         if not passages:
             raise reading.Unreadable("Hittade ingen text i filen.")
-        vectors = await _embed(document["name"], [(p.heading, p.text) for p in passages])
+        model = server.get().search_model
+        vectors = (
+            await _embed(document["name"], [(p.heading, p.text) for p in passages])
+            if model
+            else [b""] * len(passages)
+        )
+        if server.get().search_model != model:
+            raise llm.ModelError("Sökmodellen byttes under tiden. Försök igen.")
         with db.connect() as con:
             if not con.execute("SELECT 1 FROM documents WHERE id = ?", (document_id,)).fetchone():
                 return
@@ -211,7 +233,7 @@ class Library:
                 )
             con.execute(
                 "UPDATE documents SET state = 'ready', search_model = ? WHERE id = ?",
-                (config.SEARCH_MODEL, document_id),
+                (model, document_id),
             )
 
 
@@ -229,10 +251,13 @@ async def _embed(name: str, passages: list[tuple[str, str]]) -> list[bytes]:
 
 async def _renew_vectors() -> None:
     """After a change of search model. The text is kept, so no page is read again."""
+    model = server.get().search_model
+    if not model:  # the old vectors may be of use again
+        return
     with db.connect() as con:
         old = con.execute(
             "SELECT id, name FROM documents WHERE state = 'ready' AND search_model != ?",
-            (config.SEARCH_MODEL,),
+            (model,),
         ).fetchall()
     for document in old:
         with db.connect() as con:
@@ -240,6 +265,8 @@ async def _renew_vectors() -> None:
                 "SELECT id, heading, text FROM passages WHERE document_id = ?", (document["id"],)
             ).fetchall()
         vectors = await _embed(document["name"], [(p["heading"], p["text"]) for p in passages])
+        if server.get().search_model != model:  # changed again, and that is next in the queue
+            return
         with db.connect() as con:
             con.executemany(
                 "UPDATE passages SET vector = ? WHERE id = ?",
@@ -247,7 +274,7 @@ async def _renew_vectors() -> None:
             )
             con.execute(
                 "UPDATE documents SET search_model = ? WHERE id = ?",
-                (config.SEARCH_MODEL, document["id"]),
+                (model, document["id"]),
             )
 
 
@@ -295,12 +322,13 @@ async def search(question: str, document_id: str | None = None) -> list[db.Row]:
             ).fetchall()
         if sum(len(p["text"]) for p in whole) <= config.WHOLE_DOCUMENT_CHARS:
             return whole
+    model = server.get().search_model
     try:
-        vector = await _towards(question)
+        vector = await _towards(question) if model else None
     except llm.ModelError as err:
         logger.warning("searching by words only: %s", err)
         vector = None
-    return await asyncio.to_thread(_search, question, vector, document_id)
+    return await asyncio.to_thread(_search, question, vector, model, document_id)
 
 
 _everyday: list[float] = []
@@ -355,7 +383,9 @@ def any_ready() -> bool:
         return con.execute("SELECT 1 FROM documents WHERE state = 'ready'").fetchone() is not None
 
 
-def _search(question: str, vector: list[float] | None, document_id: str | None) -> list[db.Row]:
+def _search(
+    question: str, vector: list[float] | None, model: str, document_id: str | None
+) -> list[db.Row]:
     only, args = ("AND document_id = ?", (document_id,)) if document_id else ("", ())
     near: dict[int, float] = {}
     by_word: list[int] = []
@@ -365,7 +395,7 @@ def _search(question: str, vector: list[float] | None, document_id: str | None) 
             for row in con.execute(
                 "SELECT passages.id, vector FROM passages JOIN documents"
                 f" ON documents.id = document_id WHERE search_model = ? {only}",
-                (config.SEARCH_MODEL, *args),
+                (model, *args),
             ):
                 near[row["id"]] = math.sumprod(vector, array("f", row["vector"]))
         if asked:
@@ -381,8 +411,9 @@ def _search(question: str, vector: list[float] | None, document_id: str | None) 
                 )
             ]
         by_meaning = sorted(near, key=lambda i: -near[i])[:20]
-        if not document_id and vector and by_meaning:
-            if near[by_meaning[0]] < config.MIN_LIKENESS and not _says_it(con, asked):
+        if not document_id:
+            far = not near or near[by_meaning[0]] < config.MIN_LIKENESS
+            if far and not _says_it(con, asked):
                 return []
         scores: Counter[int] = Counter()
         for order in (by_meaning, by_word):

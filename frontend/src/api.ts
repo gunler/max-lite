@@ -9,6 +9,14 @@ export interface Profile {
   chosen: boolean;
 }
 
+/** Where the models run. The key itself never comes to the page. */
+export interface Server {
+  url: string;
+  has_key: boolean;
+  model: string;
+  search_model: string;
+}
+
 export interface Memory {
   id: string;
   text: string;
@@ -188,7 +196,7 @@ async function call<T>(path: string, method = 'GET', body?: unknown, fileName = 
       }),
     });
   } catch {
-    throw new ApiError(0, 'Når inte MAX Lite. Är din Jetson igång?');
+    throw new ApiError(0, 'Når inte MAX Lite. Är ditt UNO Q igång?');
   }
   if (res.ok) return (await res.json()) as T;
   if (res.status === 401) onUnpaired.call();
@@ -209,7 +217,12 @@ export const api = {
   retryDocument: (id: string) => call<Document>(`/documents/${id}/retry`, 'POST'),
   addPicture: (file: File) => call<{ id: string }>('/pictures', 'POST', file),
   pair: (code: string, name: string) => call('/pair', 'POST', { code, name }),
-  status: () => call<{ model: 'ready' | 'loading' | 'down'; version: string; sandbox: boolean }>('/status'),
+  status: () => call<{ model: 'ready' | 'loading' | 'down' | 'unset'; version: string; sandbox: boolean }>('/status'),
+  server: () => call<Server>('/server'),
+  /** A key that is null is the saved one. */
+  serverModels: (url: string, key: string | null) => call<string[]>('/server/models', 'POST', { url, key }),
+  saveServer: (choice: { url: string; key: string | null; model: string; search_model: string }) =>
+    call<Server>('/server', 'PUT', choice),
   profile: () => call<Profile>('/profile'),
   saveProfile: ({ name, accent, accessory, tone }: Profile) =>
     call<Profile>('/profile', 'PUT', { name, accent, accessory, tone }),

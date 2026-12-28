@@ -14,9 +14,8 @@ COOKIE = os.environ.get("MAX_LITE_COOKIE", "max_lite")
 #: DELETE on the stick: then the database is one file, whenever it is pulled out.
 JOURNAL = "DELETE" if os.environ.get("MAX_LITE_JOURNAL") == "DELETE" else "WAL"
 
-LLM_URL = os.environ.get("MAX_LITE_LLM_URL", "http://127.0.0.1:8100").rstrip("/")
-SEARCH_URL = os.environ.get("MAX_LITE_SEARCH_URL", "http://127.0.0.1:8101").rstrip("/")
-#: With another name here, the documents get new vectors at the next start.
+#: Only until the user has chosen a server in the app: see server.py.
+LLM_URL = os.environ.get("MAX_LITE_LLM_URL", "")
 SEARCH_MODEL = os.environ.get("MAX_LITE_SEARCH_MODEL", "bge-m3")
 LLM_MODEL = os.environ.get("MAX_LITE_LLM_MODEL", "chatt")
 

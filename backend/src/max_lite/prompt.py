@@ -1,5 +1,6 @@
 """What the model gets to read."""
 
+import re
 from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -17,8 +18,9 @@ OPEN = (
     "och säger varför."
 )
 PERSONA = (
-    "Du heter {name} och är en personlig assistent som bor på en liten dator hemma hos "
-    "användaren. Allt ni pratar om stannar där. {tone} Du svarar på svenska om "
+    "Du heter {name} och är en personlig assistent som bor på ett litet kretskort hemma hos "
+    "användaren. Samtalen sparas där, men skickas också till en server som användaren har valt. "
+    "{tone} Du svarar på svenska om "
     "användaren inte skriver på ett annat språk. Svara kort i vardagligt prat och utförligare "
     "när frågan kräver det. Svara på allmänna frågor "
     "ur din egen kunskap, och säg till när du är osäker i stället för att gissa. Du når "
@@ -93,6 +95,13 @@ def recent(messages: list[Row]) -> list[Row]:
     return window
 
 
+#: OPEN makes the model overlook the memories, but only does its own work when it stands first.
+#: With this beside the question 125 of 126 answers used them. The wording matters: when told to
+#: look in the list first, it now and then said that an allergy in the list was not there.
+RECALL = "\n\n(Använd det du minns om mig.)"
+#: Only then: on a plain "Hej!" the model would recite the list.
+ABOUT_ME = re.compile(r"\b(jag|mig|mej|min|mitt|mina|vi|oss|vår|vårt|våra)\b", re.IGNORECASE)
+
 #: Without this, Bolt E2B takes today's date from the prompt when asked for one in the picture.
 LOOK = "\n\n(Svara utifrån bilden. Syns det inte på bilden säger du det.)"
 
@@ -120,6 +129,13 @@ def build(
                 text = with_passages(text, passages, chosen)
         if message is shown[-1] and message.get("pictures"):
             text += LOOK
+        elif (
+            message is shown[-1]
+            and memories
+            and not (passages or last)
+            and ABOUT_ME.search(message["content"])
+        ):
+            text += RECALL
         if turns and turns[-1]["role"] == message["role"]:
             # A question that never got an answer. The template wants every other.
             turns[-1]["content"] += f"\n\n{text}"

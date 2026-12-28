@@ -2,7 +2,7 @@
 name = "max-lite"
 version = "1.3.0"
 description = "Personlig assistent för Jetson Orin Nano"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "fastapi",
     "uvicorn",

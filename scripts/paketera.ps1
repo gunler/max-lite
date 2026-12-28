@@ -1,11 +1,11 @@
 ﻿<#
-Builds dist\max-lite.tar.gz, the file that is copied to the Jetson.
-The Python packages for ARM go in the file, so the Jetson needs neither pip nor Node.
+Builds dist\max-lite-uno-q.tar.gz, the file that is copied to the Arduino UNO Q.
+The Python packages for ARM go in the file, so the board needs neither pip nor Node.
 #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $dist = Join-Path $root 'dist'
-$package = Join-Path $dist 'max-lite'
+$package = Join-Path $dist 'max-lite-uno-q'
 
 function Invoke-Step([string]$What, [scriptblock]$Command) {
     Write-Host "== $What"
@@ -28,14 +28,17 @@ try {
     Invoke-Step 'Backendens test' { uv run --quiet pytest -q -W ignore -n 4 }
     Invoke-Step 'Beroenden' { uv export -q --frozen --no-dev --no-emit-project -o "$dist\krav.txt" }
     Invoke-Step 'Python-paket för ARM' {
-        uv pip install -q --python-platform aarch64-manylinux_2_39 --python-version 3.12 `
+        uv pip install -q --python-platform aarch64-manylinux_2_39 --python-version 3.13 `
             --only-binary :all: --require-hashes --target "$package\bibliotek" -r "$dist\krav.txt"
     }
 } finally { Pop-Location }
 
 Copy-Item "$root\backend\src\max_lite" "$package\bibliotek" -Recurse
 Get-ChildItem $package -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
-Copy-Item "$root\installation\*.sh", "$root\installation\*.txt", "$root\installation\*.py" $package
-Invoke-Step 'Packar' { & "$env:SystemRoot\System32\tar.exe" -czf "$dist\max-lite.tar.gz" -C $dist 'max-lite' }
-$size = [math]::Round((Get-Item "$dist\max-lite.tar.gz").Length / 1MB, 1)
-Write-Host "Klart: dist\max-lite.tar.gz ($size MB)"
+foreach ($file in 'installera.sh', 'uppdatera.sh', 'sandlada.sh', 'gemensamt.sh', 'variant.sh', 'max-lite.sh', 'ansikte.sh', 'LAS-MIG.txt') {
+    Copy-Item "$root\installation\$file" $package
+}
+Copy-Item "$root\installation\ansikte" $package -Recurse
+Invoke-Step 'Packar' { & "$env:SystemRoot\System32\tar.exe" -czf "$dist\max-lite-uno-q.tar.gz" -C $dist 'max-lite-uno-q' }
+$size = [math]::Round((Get-Item "$dist\max-lite-uno-q.tar.gz").Length / 1MB, 1)
+Write-Host "Klart: dist\max-lite-uno-q.tar.gz ($size MB)"

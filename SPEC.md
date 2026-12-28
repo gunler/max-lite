@@ -161,6 +161,27 @@ Stopp efter varje etapp för Pers OK.
      program-ID som Per registrerar en gång. Det kan byggas in i `microsoft.APP`. Provad med påhittade servrar, och mot Microsofts
      riktiga servrar utan konto. En riktig inloggning återstår.
 
+10. **UNO Q med egen server** (grenen `uno-q-007`, bestämd av Per 2026-12-28). MAX Lite 007 på en Arduino UNO Q. Inga modeller
+    körs på kortet: Per väljer en server med OpenAI:s API, till exempel Ollama eller LM Studio. Därför gäller inte avsnitt 3, och
+    inte regeln om `127.0.0.1`, på den här grenen. Samtal, dokument och mail skickas till servern Per har valt.
+    - **10a. Valfri server.** Adress, nyckel, chattmodell och sökmodell väljs i appen (`server.py`). Nyckeln ligger i
+      `server.key` (0600), följer inte med i kopior och visas aldrig. Utan sökmodell söks dokumenten bara på ord. Servrarna
+      skiljer sig åt, så `llm.py` provar några sätt att fråga och minns det som gick. Bygger på: bge-m3 som sökmodell, för
+      gränsen `MIN_LIKENESS` är mätt med den.
+    - **10b. Installation på UNO Q.** Ett kommando på kortets Debian, utan Docker, modeller och krav på Jetson. Python-delarna
+      är byggda för kortets Python 3.13 (Debian 13). `scripts/paketera.ps1` gör `dist/max-lite-uno-q.tar.gz`, 25 MB. Skripten för
+      sticka, Windows och Jetson används inte på den här grenen. Provat på Pers kort (4 GB) 2026-12-28 utan installation, mot en
+      låtsasserver: chatt och dokument fungerar, start på 7 s, programmet tar 68 MB. Sandlådan och tjänsten återstår, för de
+      kräver administratörsrätt.
+    - **10c. Prov på kortet.** Installerat på Pers kort 2026-12-28: sandlådan håller tätt, tjänsten tar cirka 50 MB och 2,9 GB är
+      ledigt. Med `max-007:32k` och bge-m3 i Ollama på Jetson fungerar chatt, tänkande, bilder, dokument och kod. Instruktionen om
+      att vara ocensurerad fick modellen att bortse från minnet. Nu påminner appen om det bredvid frågor som handlar om
+      användaren (`prompt.RECALL`), och det gav rätt svar 125 av 126 gånger. Webb, mail och README återstår.
+    - **10d. Ansiktet på LED-matrisen.** 13 x 8 punkter med hatt och glasögon visar det som verkligen pågår, som figuren i appen:
+      vilar, tänker, letar, granskar bild, skriver (munnen följer texten), kör kod, jobbar i bakgrunden, klar, fel, servern borta.
+      Bilderna ritas i `matrix.py` och skickas genom Arduinos router till skissen i `installation/ansikte`, som installationen
+      bygger på kortet. Rättvänt med USB-C åt höger, `max-lite-007 ansikte vand` vänder. Fel där stoppar inget annat.
+
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.
 - Första ordet kommer inom 5 s i ett pågående samtal.

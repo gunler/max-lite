@@ -41,7 +41,7 @@ export const MOODS: Record<Mood, { face: FaceName; says: string }> = {
   error: { face: 'error', says: 'Något gick snett' },
 };
 
-export type ModelState = 'ready' | 'loading' | 'down' | 'unknown';
+export type ModelState = 'ready' | 'loading' | 'down' | 'unset' | 'unknown';
 
 export function moodFor(now: {
   model: ModelState;
@@ -61,7 +61,7 @@ export function moodFor(now: {
   if (now.running) return 'running';
   if (now.after) return now.after;
   if (now.model === 'loading') return 'waking';
-  if (now.model === 'down') return 'asleep';
+  if (now.model === 'down' || now.model === 'unset') return 'asleep';
   if (now.told) return 'told';
   if (now.typing) return 'listening';
   if (now.working) return 'working';

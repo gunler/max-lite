@@ -25,6 +25,7 @@ from max_lite import (
     llm,
     mail,
     mailserver,
+    matrix,
     memory,
     microsoft,
     pairing,
@@ -32,6 +33,7 @@ from max_lite import (
     profile,
     reading,
     sandbox,
+    server,
     vault,
 )
 from max_lite.jobs import Jobs
@@ -58,6 +60,16 @@ running = asyncio.Lock()
 shelf = library.Library(turns.model)
 work = Jobs(turns.model)
 mailbox = mail.Mailbox(turns.model)
+
+
+def doing() -> matrix.Doing:
+    """For the face on the LED matrix. The same order as moodFor in frontend/src/mood.ts."""
+    if running.locked() and not turns.doing(0):
+        return "running", 0
+    return turns.doing(matrix.AFTER_S) or ("working" if work.busy else "resting", 0)
+
+
+face = matrix.Face(doing, llm.health)
 GONE = "Mailet finns inte kvar i inkorgen."
 
 
@@ -68,7 +80,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     shelf.start()
     work.start()
     mailbox.start()
+    face.start()
     yield
+    await face.stop()
     await mailbox.stop()
     await work.stop()
     await shelf.stop()
@@ -220,6 +234,72 @@ async def status() -> dict[str, str | bool]:
         "version": __version__,
         "sandbox": sandbox.available(),
     }
+
+
+class AddressBody(BaseModel):
+    url: str = Field(min_length=1, max_length=300)
+    #: None: the one that is saved.
+    key: str | None = Field(None, max_length=500, pattern=r"^[\x21-\x7e]*$")
+
+    @field_validator("url")
+    @classmethod
+    def whole(cls, url: str) -> str:
+        return url.strip()
+
+
+class ServerChoice(AddressBody):
+    model: str = Field(min_length=1, max_length=300)
+    search_model: str = Field("", max_length=300)
+
+
+def _server(body: AddressBody) -> tuple[str, str]:
+    try:
+        url = server.address(body.url)
+    except server.Wrong as err:
+        raise HTTPException(400, str(err)) from err
+    if not url:
+        raise HTTPException(400, "Skriv adressen till servern.")
+    return url, server.key_for(url, body.key)
+
+
+@app.get("/api/server")
+def get_server() -> dict[str, str | bool]:
+    """Never the key, only that there is one."""
+    now = server.get()
+    return {
+        "url": now.url,
+        "has_key": bool(now.key),
+        "model": now.model if now.url else "",
+        "search_model": now.search_model if now.url else "",
+    }
+
+
+@app.post("/api/server/models")
+async def server_models(body: AddressBody) -> list[str]:
+    try:
+        return await llm.models(*_server(body))
+    except llm.ModelError as err:
+        raise HTTPException(502, str(err)) from err
+
+
+@app.put("/api/server")
+async def put_server(body: ServerChoice) -> dict[str, str | bool]:
+    chosen = server.Server(*_server(body), body.model, body.search_model)
+    try:
+        if chosen.model not in await llm.models(chosen.url, chosen.key):
+            raise HTTPException(400, "Modellen finns inte på servern.")
+    except llm.ModelError as err:
+        raise HTTPException(502, str(err)) from err
+    if chosen.search_model:
+        try:
+            await llm.embed(["prov"], chosen)
+        except llm.ModelError as err:
+            raise HTTPException(
+                400, f"{chosen.search_model} går inte att söka med. Välj en annan sökmodell."
+            ) from err
+    server.save(chosen)
+    shelf.renew()
+    return get_server()
 
 
 @app.get("/api/devices")
