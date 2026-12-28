@@ -2,14 +2,15 @@
 
 import asyncio
 import json
+import re
 import subprocess
 import sys
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
-from max_lite import config, db, profile, prompt, runner, sandbox, winbox
+from max_lite import config, db, macbox, profile, prompt, runner, sandbox, winbox
 
 CODE = "print(6 * 7)"
 ANSWER = f"Så här:\n\n```python\n{CODE}\n```\nTryck på Kör."
@@ -104,6 +105,11 @@ def work(code: str, seconds: float = 10) -> dict:
     return json.loads(done.stdout)
 
 
+#: runner.py is for Jetson. Its memory limit does not exist on a Mac, which has macbox.py.
+not_on_mac = pytest.mark.skipif(sys.platform == "darwin", reason="Bara på Jetson")
+
+
+@not_on_mac
 def test_the_runner():
     good = work("import sys\nprint('åäö')\nprint('fel', file=sys.stderr)")
     assert (good["state"], good["output"]) == ("ok", "åäö\nfel\n")
@@ -113,6 +119,7 @@ def test_the_runner():
     assert "EOFError" in work("input()")["output"]
 
 
+@not_on_mac
 def test_the_runner_stops_what_never_ends():
     assert work("print('hej')\nwhile True: pass", 1) == {
         "state": "timeout",
@@ -123,11 +130,13 @@ def test_the_runner_stops_what_never_ends():
     assert flood["state"] == "flood" and len(flood["output"]) <= 50_000
 
 
-@pytest.mark.parametrize("walls", [sandbox.WALLS, sandbox.WINDOWS_WALLS])
+@pytest.mark.parametrize("walls", [sandbox.WALLS, sandbox.WINDOWS_WALLS, sandbox.MAC_WALLS])
 def test_the_walls_are_whole_programs(walls):
     for wall, code in walls.items():
         compile(code, wall, "exec")
         assert 'print("tät" if' in code
+        if re.search(r"\bos\.", code):
+            assert re.search(r"^import .*\bos\b", code, re.M), f"{wall} saknar import os"
 
 
 @pytest.fixture(scope="module")
@@ -175,5 +184,54 @@ def test_a_leaking_windows_sandbox_is_turned_off(windows_box, monkeypatch, tmp_p
         "andra program",
         "disken",
     ):
+        assert any(p.startswith(wall) for p in problems), wall
+    assert not sandbox.available()
+
+
+def test_the_mac_profile_names_only_what_is_needed():
+    home, folder = PurePosixPath("/Users/per/MAX-Lite/mac/python"), PurePosixPath('/private/x"/a')
+    rules = macbox.profile(home / "bin/python3.12", home, folder)
+    assert "(deny default)" in rules and rules.count("(") == rules.count(")")
+    assert '(subpath "/private/x\\"/a")' in rules, "a quote cannot end the text"
+    assert '(literal "/Users/per")' in rules
+    assert '(subpath "/Users' not in rules.replace(f'(subpath "{home}")', "")
+
+
+@pytest.fixture
+def mac_box(monkeypatch, tmp_path):
+    if sys.platform != "darwin":
+        pytest.skip("Bara på Mac")
+    box = tmp_path / "temp" / "box"
+    monkeypatch.setattr(config, "SANDBOX", str(box))
+    monkeypatch.setattr(config, "DATA", tmp_path / "data")
+    yield box
+    macbox.remove(box)
+    assert not box.exists()
+
+
+def test_the_mac_sandbox_holds(mac_box):
+    assert not sandbox.available()
+    assert asyncio.run(sandbox.check()) == []
+    assert sandbox.available()
+    assert not (config.DATA / ".prov-sandlada").exists()
+    good = asyncio.run(sandbox.run("import platform\nprint('åäö', platform.system())"))
+    assert (good["state"], good["output"]) == ("ok", "åäö Darwin\n")
+    bad = asyncio.run(sandbox.run("print('först')\n1 / 0"))
+    assert bad["state"] == "error" and 'File "program.py", line 2' in bad["output"]
+    flood = asyncio.run(sandbox.run("while True: print('x' * 1000)"))
+    assert flood["state"] == "flood" and len(flood["output"]) <= 50_000
+    many = "for i in range(9):\n    open(str(i), 'wb').write(b'x' * 20_000_000)\nwhile True: pass"
+    assert "för mycket" in asyncio.run(sandbox.run(many))["output"]
+    usual = "import datetime, decimal, json, random, sqlite3, statistics, tempfile, zoneinfo\n"
+    usual += "print(zoneinfo.ZoneInfo('Europe/Stockholm'), tempfile.TemporaryFile() is None)"
+    assert asyncio.run(sandbox.run(usual))["output"] == "Europe/Stockholm False\n"
+    assert not list(mac_box.glob("arbete-*")), "nothing is kept"
+
+
+def test_a_leaking_mac_sandbox_is_turned_off(mac_box, monkeypatch):
+    monkeypatch.setattr(macbox, "PROFILE", "(version 1)\n(allow default)\n")
+    monkeypatch.setattr(macbox, "MEMORY", 10**12)
+    problems = asyncio.run(sandbox.check())
+    for wall in ("nätverket", "dina filer", "systemet", "skärmen", "minnet", "andra program"):
         assert any(p.startswith(wall) for p in problems), wall
     assert not sandbox.available()

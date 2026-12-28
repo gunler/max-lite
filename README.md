@@ -197,6 +197,22 @@ Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh` och välj:
 - Uppdatera stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
 - Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
 
+## Mac
+För Mac med Apple-chip (M1 eller senare), macOS 13.3 eller senare och minst 8 GB minne, helst 16. Öppna Terminal och kör:
+
+```bash
+curl -fL https://github.com/gunler/max-lite/releases/latest/download/MAX-Lite-mac.tar.gz | tar xz -C ~ && ~/MAX-Lite/Starta-Mac.command
+```
+
+Första gången hämtas modellerna från huggingface.co, cirka 5 GB, och kontrolleras. Bryts det fortsätter det där det var. Sedan öppnas webbläsaren, och engångskoden står i fönstret. Nästa gång dubbelklickar du på `Starta-Mac` i mappen `MAX-Lite` i din hemmapp. Stoppa med Ctrl+C.
+
+- Allt ligger i `~/MAX-Lite`: program, modeller, samtal och dokument. Inget läggs någon annanstans. Släng mappen för att ta bort MAX Lite.
+- Uppdatera genom att stoppa och köra samma kommando igen. Samtal, minne, dokument och modeller finns kvar.
+- Grafikdelen i Apple-chippet används genom Metal.
+- Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Du kan välja ett lösenord, som på stickan.
+- Hämta med kommandot och inte med webbläsaren. MAX Lite är inte signerat hos Apple, så macOS stoppar det som hämtats med webbläsaren.
+- Kod körs i Seatbelt, sandlådan i macOS. Den provas vid varje start och stängs av om den inte håller tätt.
+
 ## Bra att veta
 - Trafiken är okrypterad HTTP. Använd den bara på ett nätverk du litar på.
 - Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite/data`.
@@ -238,6 +254,12 @@ Bygg programmet som skapar stickor. Det hamnar i `dist-installer`:
 powershell -ExecutionPolicy Bypass -File scripts\paketera-installer.ps1
 ```
 
+Bygg paketet för Mac. Det går på Windows, Mac och Linux och hamnar i `dist-mac`:
+
+```powershell
+cd backend; uv run python ../scripts/paketera-mac.py
+```
+
 Prova uppdatering och återgång utan en Jetson, i Git Bash:
 
 ```bash
@@ -255,4 +277,4 @@ bash scripts/prov-uppdatering.sh
 Figuren i `frontend/src/figure` är kopierad från MAX Stabsassistent. Rättningar följer inte med automatiskt.
 
 ## Licens
-Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser. Texterna för Windows-delen står i `LICENSER.txt` på stickan. Bygget skapar filen och stoppar om någon text saknas.
+Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser. Texterna för Windows-delen står i `LICENSER.txt` på stickan, och för Mac i `mac/LICENSER.txt`. Bygget skapar filen och stoppar om någon text saknas.

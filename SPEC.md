@@ -161,6 +161,13 @@ Stopp efter varje etapp för Pers OK.
      program-ID som Per registrerar en gång. Det kan byggas in i `microsoft.APP`. Provad med påhittade servrar, och mot Microsofts
      riktiga servrar utan konto. En riktig inloggning återstår.
 
+10. **Mac.** Per bad om den 2026-12-28. Byggd samma dag (`scripts/paketera-mac.py`, `installation/mac`, `macbox.py`). Allt ligger i en
+   mapp, `~/MAX-Lite`, och hämtas med ett kommando i Terminal. Bara Apple-chip, med Metal, och macOS 13.3 eller senare.
+   Modellerna är desamma som på Jetson och hämtas vid första starten. Portarna är desamma som på Windows.
+   Sandlådan är macOS egen, Seatbelt: inget nätverk, inga filer utom Python och en tom mapp, och inga andra program. macOS har
+   ingen minnesgräns som håller, så appen mäter minnet och stoppar koden över 300 MB. Den provas vid varje start.
+   Paketet är inte signerat hos Apple. **Inte provad på en Mac än.**
+
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.
 - Första ordet kommer inom 5 s i ett pågående samtal.

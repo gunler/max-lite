@@ -10,4 +10,5 @@ backend/src/max_lite/web/
 .env
 hamtat/
 dist-windows/
+dist-mac/
 dist-installer/

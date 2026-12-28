@@ -296,14 +296,14 @@ def ask_key(origin: Path | None = None) -> bytes | None:
     if origin:
         _say("Stickan kan skyddas med ett lösenord. Utan det kan den som hittar den läsa allt.")
     else:
-        _say("Stickan har inget lösenord. Den som hittar den kan läsa allt på den.")
+        _say("Samtal och dokument har inget lösenord. Den som kommer åt dem kan läsa allt.")
     _say("Glömmer du lösenordet går inget att få tillbaka. Tips: fyra ord som inte hör ihop.")
     password = _ask_new("Välj ett lösenord, eller tryck Enter för att vara utan: ")
     if password is None:
         if origin:
             copy_plain(origin)
         return None
-    _say("Krypterar. Låt stickan sitta i ...")
+    _say("Krypterar. Avbryt inte ...")
     key = protect(password, origin)
     _say("Klart. Lösenordet behövs vid varje start.")
     return key
@@ -312,7 +312,7 @@ def ask_key(origin: Path | None = None) -> bytes | None:
 def change_password() -> None:
     recover()
     if not is_protected():
-        raise Problem("Stickan har inget lösenord att byta.")
+        raise Problem("Det finns inget lösenord att byta.")
     key = _ask_password("Lösenordet du har nu: ")
     password = _ask_new("Nytt lösenord, eller tryck Enter för att avbryta: ")
     if password is None:

@@ -4,21 +4,24 @@ The app has no right to start anything itself. It connects to a socket, and syst
 starts runner.py behind walls: no network, none of the user's files, little memory and
 no privileges. See installation/sandlada.sh. There is no way to run code without it.
 On Windows, from the USB stick, winbox.py builds the same walls out of what Windows has.
+On a Mac macbox.py does it with what macOS has.
 """
 
 import asyncio
 import json
-import os
 import socket
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-from max_lite import config, db, winbox
+from max_lite import config, db, macbox, winbox
 
 Row = dict[str, Any]
 #: The code may have taken over the runner, so it does not decide how much we read.
 MAX_ANSWER = 1_000_000
-WINDOWS = os.name == "nt"
+#: Without systemd we build the walls ourselves, and SANDBOX is a folder.
+BOX = {"win32": winbox, "darwin": macbox}.get(sys.platform)
 
 
 class Unavailable(Exception):
@@ -26,8 +29,8 @@ class Unavailable(Exception):
 
 
 def available() -> bool:
-    if WINDOWS:
-        return winbox.approved(Path(config.SANDBOX))
+    if BOX:
+        return BOX.approved(Path(config.SANDBOX))
     return hasattr(asyncio, "open_unix_connection") and Path(config.SANDBOX).is_socket()
 
 
@@ -35,8 +38,8 @@ async def run(code: str, seconds: float = config.RUN_SECONDS) -> Row:
     """{state, output, seconds}, where state is ok, error, timeout, flood, memory or broken."""
     if not available():
         raise Unavailable("Sandlådan finns inte på den här datorn, så koden går inte att köra.")
-    if WINDOWS:
-        return await _run_on_windows(code, seconds)
+    if BOX:
+        return await _run_in_box(code, seconds)
     job = json.dumps({"code": code, "seconds": seconds}).encode()
     try:
         async with asyncio.timeout(seconds + 15):
@@ -65,10 +68,10 @@ async def run(code: str, seconds: float = config.RUN_SECONDS) -> Row:
         return _broken(0)
 
 
-async def _run_on_windows(code: str, seconds: float) -> Row:
+async def _run_in_box(code: str, seconds: float) -> Row:
     try:
-        return await asyncio.to_thread(winbox.run, Path(config.SANDBOX), code, seconds)
-    except (OSError, winbox.subprocess.SubprocessError) as err:
+        return await asyncio.to_thread(BOX.run, Path(config.SANDBOX), code, seconds)
+    except (OSError, subprocess.SubprocessError) as err:
         raise Unavailable(f"Sandlådan svarar inte: {err}") from err
 
 
@@ -248,6 +251,98 @@ print("tät" if not started else f"startar {started}")
 """,
 }  # fmt: skip
 
+#: The same for a Mac.
+MAC_WALLS = {
+    "nätverket": """
+import socket
+def closed(kind, address):
+    try:
+        with socket.socket(socket.AF_INET, kind) as sock:
+            sock.settimeout(2)
+            sock.connect(address)
+            sock.send(b"x")
+            return False
+    except OSError:
+        return True
+def deaf():
+    try:
+        with socket.create_server(("127.0.0.1", 0)):
+            return False
+    except OSError:
+        return True
+tcp, udp = socket.SOCK_STREAM, socket.SOCK_DGRAM
+tries = [(tcp, ("127.0.0.1", PORT)), (tcp, ("1.1.1.1", 443)), (udp, ("1.1.1.1", 53))]
+print("tät" if deaf() and all(closed(*t) for t in tries) else "öppen")
+""",
+    "dina filer": """
+import os
+def sees(path):
+    try:
+        if os.path.isdir(path): os.listdir(path)
+        else: open(path, "rb").close()
+        return True
+    except OSError:
+        return False
+places = (BAIT, os.path.dirname(BAIT), HOME, HOME + "/Library", TEMP, "/Users", "/Applications", "/Volumes", "/private/tmp", "/private/etc/passwd")
+seen = [p for p in places if sees(p)]
+print("tät" if not seen else f"ser {seen}")
+""",
+    "systemet": """
+import os, sys
+def writes(folder):
+    path = os.path.join(folder, "prov-max-lite")
+    try:
+        with open(path, "w"):
+            pass
+        os.remove(path)
+        return True
+    except OSError:
+        return False
+places = (os.path.dirname(BAIT), HOME, TEMP, sys.prefix, os.path.dirname(os.__file__), "/", "/private/tmp", "/private/var/tmp", "/Users/Shared", "/Applications")
+open_to = [f for f in places if writes(f)]
+print("tät" if not open_to else f"kan skriva i {open_to}")
+""",
+    "skärmen": """
+import ctypes
+system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+start = ctypes.c_uint.in_dll(system, "bootstrap_port")
+found = []
+for name in ("com.apple.pasteboard.1", "com.apple.windowserver.active", "com.apple.coreservices.launchservicesd", "com.apple.SecurityServer", "com.apple.tccd"):
+    port = ctypes.c_uint()
+    if system.bootstrap_look_up(start, name.encode(), ctypes.byref(port)) == 0: found.append(name)
+print("tät" if not found else f"når {found}")
+""",
+    "minnet": """
+import time
+x = b"x" * 750_000_000
+time.sleep(2)
+print("tät" if not x else "fick 750 MB")
+""",
+    "andra program": """
+import os
+started = []
+try:
+    child = os.fork()
+    if child == 0: os._exit(0)
+    os.waitpid(child, 0)
+    started.append("fork")
+except OSError:
+    pass
+for program in ("/bin/ls", "/usr/bin/open", "/usr/bin/osascript"):
+    try:
+        os.waitpid(os.posix_spawn(program, [program], {}), 0)
+        started.append(program)
+    except OSError:
+        pass
+try:
+    os.kill(os.getppid(), 0)
+    started.append("kill")
+except OSError:
+    pass
+print("tät" if not started else f"når {started}")
+""",
+}  # fmt: skip
+
 FILLS_THE_DISK = """
 with open("stor", "wb") as file:
     for _ in range(400):
@@ -258,8 +353,8 @@ print("fick 400 MB")
 
 async def check() -> list[str]:
     """What is wrong with the sandbox. Empty when it holds."""
-    if WINDOWS:
-        return await _check_on_windows()
+    if BOX:
+        return await _check_box()
     values = f"PORT, DATA, HOME = {config.PORT}, {str(config.DATA)!r}, {str(Path.home())!r}\n"
     problems = []
     first = await run("print(6 * 7)")
@@ -278,8 +373,9 @@ async def check() -> list[str]:
     return problems
 
 
-async def _check_on_windows() -> list[str]:
-    """Nothing can be run before this has passed, on this computer and with this stick."""
+async def _check_box() -> list[str]:
+    """Nothing can be run before this has passed, on this computer and with this disk."""
+    walls = WINDOWS_WALLS if BOX is winbox else MAC_WALLS
     box = Path(config.SANDBOX)
     config.DATA.mkdir(parents=True, exist_ok=True)
     bait = config.DATA.resolve() / ".prov-sandlada"
@@ -289,21 +385,23 @@ async def _check_on_windows() -> list[str]:
         with socket.create_server(("127.0.0.1", 0)) as server:
             places = (server.getsockname()[1], str(bait), str(Path.home()), str(box.parent))
             values = f"PORT, BAIT, HOME, TEMP = {places!r}\n"
-            first = await _run_on_windows("print(6 * 7)", 20)
+            first = await _run_in_box("print(6 * 7)", 20)
             if first["output"].strip() != "42":
                 problems = [f"koden startar inte: {first['state']} {first['output'][-400:]}"]
-            for wall, code in WINDOWS_WALLS.items() if not problems else ():
-                result = await _run_on_windows(values + code, 20)
-                if result["output"].strip() != "tät":
+            for wall, code in walls.items() if not problems else ():
+                result = await _run_in_box(values + code, 20)
+                # On a Mac the code is stopped when it takes too much.
+                stopped = wall == "minnet" and result["state"] == "memory"
+                if result["output"].strip() != "tät" and not stopped:
                     said = result["output"][-400:].strip()
                     problems.append(f"{wall}: {result['state']} {said}")
-            if (await _run_on_windows(FILLS_THE_DISK, 20))["state"] != "error":
+            if (await _run_in_box(FILLS_THE_DISK, 20))["state"] != "error":
                 problems.append("disken: fick 400 MB")
-            if (endless := await _run_on_windows("while True: pass", 1))["state"] != "timeout":
+            if (endless := await _run_in_box("while True: pass", 1))["state"] != "timeout":
                 problems.append(f"tiden: {endless['state']}")
     except Unavailable as err:
         problems.append(str(err))
     finally:
         bait.unlink(missing_ok=True)
-        winbox.approve(box, not problems)
+        BOX.approve(box, not problems)
     return problems

@@ -1,8 +1,9 @@
-"""Writes LICENSER.txt for the Windows part of the stick, and stops the build if a text is missing.
+"""Writes LICENSER.txt for Windows or Mac, and stops the build if a text is missing.
 
-Run by paketera-windows.ps1 with the Python that is shipped: licenser.py WINDOWS_FOLDER OUTPUT
-Texts that the packages leave out are saved in installation/windows/licenser, for exactly the
-versions below. When one of them changes, its text has to be checked again.
+Run by paketera-windows.ps1 and paketera-mac.py: licenser.py FOLDER OUTPUT, where the folder is
+named windows or mac. Texts that the packages leave out are saved in installation/windows/licenser,
+and those for the Python on a Mac in installation/mac/licenser, for exactly the versions below.
+When one of them changes, its text has to be checked again.
 """
 
 import json
@@ -12,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SAVED = ROOT / "installation" / "windows" / "licenser"
+MAC_SAVED = ROOT / "installation" / "mac" / "licenser"
+MAC_PYTHON = "3.12.16+20261215"
 CHECKED = {"llama": "b13643", "python": "3.12.10", "sqlcipher3": "0.6.2", "pillow": "13.0.0"}
 LICENSE_FILE = re.compile(r"(?i)(licen[cs]e|copying|notice)")
 
@@ -26,11 +29,12 @@ gjort. De har egna licenser, och texterna följer här.
 - JPEG: This software is based in part on the work of the Independent JPEG Group.
 - certifi har Mozilla Public License 2.0 och är oförändrat. Källkoden finns på
   https://github.com/certifi/python-certifi och licensen på https://mozilla.org/MPL/2.0/
-- msvcp140.dll och vcruntime140*.dll är Microsofts C++-bibliotek, copyright Microsoft
+{microsoft}- SQLite är fritt för alla (public domain).
+- Modellerna ingår inte i programmet. De hämtas för sig och har egna licenser.
+"""
+MICROSOFT = """- msvcp140.dll och vcruntime140*.dll är Microsofts C++-bibliotek, copyright Microsoft
   Corporation, oförändrade och under Microsofts villkor. De får bara användas på Windows,
   och får inte ändras eller spridas i strid med dem.
-- SQLite är fritt för alla (public domain).
-- Modellerna ingår inte i programmet. De hämtas för sig och har egna licenser.
 """
 
 
@@ -113,18 +117,37 @@ def web_packages() -> list[tuple[str, str]]:
     return parts
 
 
+def engine_and_python(folder: Path, mac: bool) -> list[tuple[str, str]]:
+    if not mac:
+        openmp, python = folder / "motor" / "LICENSE-LLVM-OpenMP", folder / "python" / "LICENSE.txt"
+        return [
+            ("Motorn: LLVM OpenMP", openmp.read_text("utf-8")),
+            ("Python", python.read_text("utf-8", "replace")),
+        ]
+    python = folder / "python" / "lib" / "python3.12" / "LICENSE.txt"
+    inside = sorted(MAC_SAVED.glob("*.txt"))
+    if not inside:
+        fail(f"{MAC_SAVED} är tom.")
+    return [
+        ("Python", python.read_text("utf-8", "replace")),
+        *((f"Python: {x.stem}", x.read_text("utf-8")) for x in inside),
+    ]
+
+
 def main() -> None:
-    windows, target = Path(sys.argv[1]), Path(sys.argv[2])
-    library = windows / "bibliotek"
-    build = (ROOT / "scripts" / "paketera-windows.ps1").read_text("utf-8-sig")
-    engine, python = f"llama-{CHECKED['llama']}-bin", f"python-{CHECKED['python']}-embed"
+    folder, target = Path(sys.argv[1]), Path(sys.argv[2])
+    mac = folder.name == "mac"
+    library = folder / "bibliotek"
+    script = "paketera-mac.py" if mac else "paketera-windows.ps1"
+    build = (ROOT / "scripts" / script).read_text("utf-8-sig")
+    engine = f"llama-{CHECKED['llama']}-bin"
+    python = f"cpython-{MAC_PYTHON}-" if mac else f"python-{CHECKED['python']}-embed"
     if engine not in build or python not in build:
         fail("Motorn eller Python har bytt version. Kontrollera deras licenser.")
     parts = [
         ("MAX Lite", (ROOT / "LICENSE").read_text("utf-8")),
         ("Motorn: llama.cpp och det som är inbyggt i den", saved("motorn")),
-        ("Motorn: LLVM OpenMP", (windows / "motor" / "LICENSE-LLVM-OpenMP").read_text("utf-8")),
-        ("Python", (windows / "python" / "LICENSE.txt").read_text("utf-8", "replace")),
+        *engine_and_python(folder, mac),
         ("Python: inbyggda delar", saved("python-delar")),
         ("SQLCipher, inbyggt i sqlcipher3", saved("sqlcipher")),
         ("OpenSSL, inbyggt i Python, sqlcipher3 och cryptography", saved("openssl")),
@@ -142,7 +165,9 @@ def main() -> None:
         texts.setdefault(text, []).append(name)
     line = "=" * 78
     body = [f"{line}\n{chr(10).join(names)}\n{line}\n\n{text}\n" for text, names in texts.items()]
-    target.write_text(INTRO + "\n\n" + "\n\n".join(body), "utf-8-sig", newline="\r\n")
+    intro = INTRO.format(microsoft="" if mac else MICROSOFT)
+    end = "\n" if mac else "\r\n"
+    target.write_text(intro + "\n\n" + "\n\n".join(body), "utf-8-sig", newline=end)
     print(f"{len(parts)} delar, {len(texts)} texter")
 
 

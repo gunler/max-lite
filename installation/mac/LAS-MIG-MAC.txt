@@ -1,0 +1,39 @@
+MAX Lite på Mac
+===============
+
+Program, modeller, samtal, minne och dokument ligger i den här mappen. Inget
+läggs någon annanstans på datorn.
+
+BEHÖVS
+Mac med Apple-chip (M1 eller senare), macOS 13.3 eller senare, minst 8 GB
+minne, helst 16, och cirka 6 GB ledigt på disken.
+
+STARTA
+1. Dubbelklicka på Starta-Mac.
+2. Första gången hämtas modellerna, cirka 5 GB. Bryts det fortsätter det
+   där det var nästa gång.
+3. Webbläsaren öppnas när allt är klart. Skriv in engångskoden från fönstret.
+Bara den här datorn når MAX Lite. Ska mobilen också göra det, starta från
+Terminal med: ~/MAX-Lite/Starta-Mac.command --natverk
+
+STOPPA
+Tryck Ctrl+C i fönstret och vänta på "Stoppat".
+
+UPPDATERA
+Stoppa och hämta MAX Lite igen med samma kommando som första gången.
+Samtal, minne, dokument och modeller finns kvar.
+
+TA BORT
+Kopiera det du vill spara och släng mappen MAX-Lite.
+
+OBS
+Utan lösenord kan den som kommer åt mappen läsa allt i den. Du får välja ett
+lösenord när du startar. Glömmer du det går inget att få tillbaka.
+Byt lösenord genom att starta med: --byt-losenord
+
+macOS kan säga att Starta-Mac inte går att öppna om paketet hämtades med
+webbläsaren, för MAX Lite är inte signerat hos Apple. Hämta det med kommandot
+i Terminal i stället. Det står på https://github.com/gunler/max-lite
+
+LICENSER
+MAX Lite är fri programvara (MIT). Licenserna står i mac/LICENSER.txt.

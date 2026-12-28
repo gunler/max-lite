@@ -1,0 +1,60 @@
+# Tries the Mac version on a real Mac: the tests, the package, the sandbox and the engine.
+name: Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+jobs:
+  prov:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bygg
+        working-directory: backend
+        run: uv run python ../scripts/paketera-mac.py
+      - name: Tester
+        working-directory: backend
+        run: uv run pytest -q -W ignore -n 3
+      - name: Sandlådan och motorn i paketet
+        run: |
+          tar xzf dist-mac/MAX-Lite-mac.tar.gz -C "$HOME"
+          cd "$HOME/MAX-Lite/mac.ny"
+          motor/llama-server --version
+          motor/llama-server --list-devices
+          export PYTHONPATH="$PWD/bibliotek" PYTHONDONTWRITEBYTECODE=1
+          export MAX_LITE_DATA="$HOME/prov-data" MAX_LITE_SANDBOX="$TMPDIR/prov-sandlada"
+          python/bin/python3.12 -m max_lite prova-sandlada
+      - name: Hela starten, med modellerna
+        run: |
+          "$HOME/MAX-Lite/Starta-Mac.command" --prov > start.txt 2>&1 &
+          pid=$!
+          for _ in $(seq 180); do
+            grep -q "Låt fönstret vara öppet" start.txt && break
+            kill -0 $pid 2>/dev/null || break
+            sleep 5
+          done
+          cat start.txt
+          grep -q "Sandlådan håller tätt" start.txt
+          grep -q "Låt fönstret vara öppet" start.txt
+          curl -fsS http://127.0.0.1:8760/api/health
+          curl -fsS http://127.0.0.1:18760/v1/chat/completions -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"user","content":"Vad heter Sveriges huvudstad?"}],"max_tokens":200}' | tee svar.txt
+          grep -q Stockholm svar.txt
+          kill -HUP $pid
+          wait $pid || true
+          tail -3 start.txt
+          ! pgrep -f llama-server
+      - name: Loggar
+        if: always()
+        run: tail -n 40 "$HOME"/MAX-Lite/loggar/*.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAX-Lite-mac
+          path: dist-mac/MAX-Lite-mac.tar.gz
