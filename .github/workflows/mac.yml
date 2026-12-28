@@ -10,6 +10,9 @@ jobs:
   prov:
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      # The same kind of Python as in the package. The one from python.org starts itself twice.
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -23,6 +26,7 @@ jobs:
         working-directory: backend
         run: uv run pytest -q -W ignore -n 3
       - name: Sandlådan och motorn i paketet
+        if: ${{ !cancelled() }}
         run: |
           tar xzf dist-mac/MAX-Lite-mac.tar.gz -C "$HOME"
           cd "$HOME/MAX-Lite/mac.ny"
@@ -32,6 +36,7 @@ jobs:
           export MAX_LITE_DATA="$HOME/prov-data" MAX_LITE_SANDBOX="$TMPDIR/prov-sandlada"
           python/bin/python3.12 -m max_lite prova-sandlada
       - name: Hela starten, med modellerna
+        if: ${{ !cancelled() }}
         run: |
           "$HOME/MAX-Lite/Starta-Mac.command" --prov > start.txt 2>&1 &
           pid=$!
@@ -55,6 +60,7 @@ jobs:
         if: always()
         run: tail -n 40 "$HOME"/MAX-Lite/loggar/*.txt || true
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: MAX-Lite-mac
           path: dist-mac/MAX-Lite-mac.tar.gz
