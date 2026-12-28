@@ -2,85 +2,67 @@
 
 <img src="frontend/public/ikon.svg" width="96" alt="">
 
-# MAX Lite 007
+# MAX Lite 007 för Arduino UNO Q
 
-**Din egen hemliga agent, på en Jetson Orin Nano eller en USB-sticka.**
+**Din egen hemliga agent på ett litet kretskort, med ett ansikte på LED-matrisen.**
 
-Samma assistent som [MAX Lite](https://github.com/gunler/max-lite), med en ocensurerad modell och i förklädnad.<br>
-Allt körs lokalt. Inget moln, ingen telemetri.
+Kortet kör appen. Modellen kör du där du vill, i Ollama, LM Studio eller en annan server med OpenAI:s API.<br>
+Ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Servern](#servern-med-modellen) · [Ansiktet](#ansiktet-på-led-matrisen) · [Kommandon](#kommandon-på-kortet) · [Kravspec](SPEC.md)
 
 <img src="docs/bilder/chatt.png" width="860" alt="MAX 007 i hatt, solglasögon och trenchcoat svarar på en fråga om ett dokument och visar källorna under svaret">
 
 </div>
 
-## Vad som skiljer den från MAX Lite
-
-| | MAX Lite | MAX Lite 007 |
-|---|---|---|
-| **Modell** | Nemotron 3.5 Bolt E2B | Gemma 4 E2B, ocensurerad |
-| **Utseende** | Sjömän och andra figurer, ljust och mörkt | Spioner i förklädnad, bara mörkt |
-| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | [MAX Lite 007 1.3.0](https://github.com/gunler/max-lite/releases/tag/v1.3.0-007) |
-| **Kommando på Jetson** | `max-lite` | `max-lite-007` |
+Det här är UNO Q-versionen av [MAX Lite 007](https://github.com/gunler/max-lite/tree/MAX-Lite-007). Den versionen har modellen i samma dator, en Jetson Orin Nano eller en USB-sticka. Här ligger modellen på en annan dator i nätverket.
 
 > [!WARNING]
-> Modellen avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga, farliga eller helt fel. Du ansvarar själv för hur du använder dem, och 007 passar inte för barn.
+> Den modell som rekommenderas är ocensurerad. Den avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga, farliga eller helt fel. Du ansvarar själv för hur du använder dem, och 007 passar inte för barn.
 
-Funktionerna är desamma, och de två kan ligga bredvid varandra på samma sticka och samma Jetson.
+> [!IMPORTANT]
+> Det du skriver, dina minnen, dokument och mail skickas till servern du väljer, okrypterat om adressen börjar med `http://`. Använd en server och ett nätverk du litar på.
 
 ## Vad den kan
 
 | | |
 |---|---|
-| **Levande figur** | Visar vad som faktiskt pågår: lyssnar, letar, läser, tänker, skriver eller kör kod |
+| **Ansikte på kortet** | LED-matrisen visar vad som faktiskt pågår: tänker, letar, skriver, kör kod, klar eller fel |
+| **Valfri modell** | Välj server, modell för samtal och modell för dokumentsökning i appen, och byt när du vill |
 | **Minne** | Sparar det du berättar. Du ser, ändrar och raderar allt |
 | **Dokument med källor** | PDF, Word, text och Markdown. Under svaret står filen och textstycket det bygger på |
-| **Webb** | Slå på Webb under rutan, så söker appen på DuckDuckGo, läser sidorna och svarar med länkar till källorna |
-| **Djupsök** | Delar upp en större fråga, söker flera gånger i bakgrunden och skriver en rapport med källor. Du kan chatta så länge |
-| **Mail** | Hämtar inkorgen från Gmail, Hotmail eller en egen mailserver, visar vad som väntar på dig och sammanfattar varje mail. Skriver utkast till svar, som du själv skickar, och påminner dig. Fråga om mailen i chatten, eller skriv "svara Anna att jag kommer" |
-| **Bilder** | Dra in, klistra in eller fota med mobilen. Inskannade sidor läses också |
-| **Kod i sandlåda** | Python körs utan nätverk och utan dina filer, och bara när du trycker på **Kör** |
+| **Webb och Djupsök** | Söker på DuckDuckGo och svarar med länkar. Fungerade inte i provet på kortet, se [Läge](#läge) |
+| **Mail** | Visar vad som väntar på dig, sammanfattar och skriver utkast, som du själv skickar |
+| **Bilder** | Dra in, klistra in eller fota med mobilen. Kräver en modell med bildstöd |
+| **Kod i sandlåda** | Python körs på kortet utan nätverk och utan dina filer, och bara när du trycker på **Kör** |
 | **Bakgrundsjobb** | Sammanfattar långa dokument medan du chattar vidare |
-| **USB-sticka** | Samma assistent på Jetson eller Windows, utan att något installeras |
 | **Säkerhetskopia** | Ett kommando sparar allt i en fil, ett annat hämtar tillbaka det |
-
-## Så ser den ut
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/bilder/kod.png" alt="Ett svar med ett kodblock som krypterar ett meddelande"><br><b>Kod</b> att kopiera eller ladda ner</td>
-    <td width="50%"><img src="docs/bilder/anpassa.png" alt="Panelen Anpassa med namn, färg och förklädnad"><br><b>Anpassa</b> namn, färg, förklädnad och ton</td>
-  </tr>
-  <tr>
-    <td><img src="docs/bilder/dokument.png" alt="Dokumentbiblioteket"><br><b>Dokument</b> att fråga om eller sammanfatta</td>
-    <td align="center"><img src="docs/bilder/mobil.png" width="50%" alt="MAX 007 i mobilen"><br><b>Mobilen</b> med samma samtal och minne</td>
-  </tr>
-</table>
-
-<sub>Bilderna är tagna på en Windows-dator med påhittade data. Svaren kommer från samma modell som på Jetson.</sub>
 
 ## Så hänger det ihop
 
 ```mermaid
 flowchart LR
     enhet["Dator eller mobil"] -->|"hemnätverket"| app
-    subgraph jetson["Jetson Orin Nano, 8 GB"]
+    subgraph kort["Arduino UNO Q"]
         app["MAX Lite 007<br>FastAPI och React"] --> data[("SQLite<br>samtal, minne, dokument")]
-        app -->|"bara 127.0.0.1"| chatt["Gemma 4 E2B, ocensurerad<br>chatt och bilder"]
-        app -->|"bara 127.0.0.1"| sok["BGE-M3<br>dokumentsökning"]
         app -->|"socket"| lada["Sandlåda<br>inget nätverk, inga filer"]
+        app -->|"Arduinos router"| led["Mikrokontrollern<br>ansiktet på LED-matrisen"]
     end
+    app -->|"OpenAI:s API"| server["Din server<br>Ollama eller LM Studio"]
 ```
 
-- **Privat:** modellerna nås bara från datorn själv, och inget skickas till internet om du inte slår på Webb för en fråga. Ansluter du din mail hämtas inkorgen från leverantören, men mailen läses av modellen hemma hos dig. Svar skickas bara när du trycker på Skicka.
-- **Kopplade enheter:** varje dator och mobil kopplas en gång med en engångskod.
-- **Snabb nog:** cirka 25 tokens per sekund på Jetson.
+## Läge
+Version 1.3. Provat på ett UNO Q med 4 GB och Ollama på en annan dator i nätverket:
 
-**Läge:** version 1.3. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson, även för att installera från den, och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
+- **Fungerar:** installation, chatt, Tänk efter, minne, bilder, dokument, kod i sandlådan och ansiktet på matrisen.
+- **Webb:** fungerade inte i provet. DuckDuckGo svarade kortet med en robotkontroll varje gång, men tog emot samma sökning från en Windows-dator på samma nätverk. Orsaken är inte känd. Djupsök använder samma söktjänst.
+- **Inte provat på kortet:** Mail, Djupsök, säkerhetskopian och LM Studio.
+- **Litet:** appen tar cirka 70 MB minne, och i vila cirka 2 % av en processorkärna. Hur snabbt svaren kommer beror på din server.
+
+Lita inte på minnet när det är viktigt, till exempel om en allergi. Modellen använde det i 62 av 63 provade svar, men inte alltid.
 
 ## Installera eller uppdatera
-Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
+Du behöver ett Arduino UNO Q med Debian 13, 500 MB ledigt utrymme och en server med en modell. Kortet behöver inte Docker, pip eller Node.
 
 1. Bygg paketet på Windows-datorn (kräver Node och uv):
 
@@ -88,41 +70,91 @@ Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
    powershell -ExecutionPolicy Bypass -File scripts\paketera.ps1
    ```
 
-2. Kopiera det till din Jetson:
+2. Kopiera det till kortet. Byt adressen mot ditt korts:
 
    ```powershell
-   scp dist\max-lite.tar.gz max@jetson:
+   scp dist\max-lite-uno-q.tar.gz arduino@192.168.1.50:
    ```
 
-3. Installera på din Jetson:
+3. Installera på kortet:
 
    ```bash
-   tar xzf max-lite.tar.gz && bash max-lite/installera.sh
+   tar xzf max-lite-uno-q.tar.gz && bash max-lite-uno-q/installera.sh
    ```
 
-Skriptet skriver ut adressen och en engångskod. Samma steg uppdaterar eller lagar en befintlig installation. Samtal, minne, dokument och utseende rörs inte.
+Skriptet frågar efter kortets lösenord och skriver ut adressen, som slutar på `:8087`, och en engångskod. Första gången tar det ett par minuter extra, för då bygger kortet skissen till ansiktet. **Den ersätter den skiss som ligger på mikrokontrollern.** Saknas något av Arduinos bibliotek på kortet kan det hämtas från internet då.
 
-Vid en uppdatering behålls den förra versionen tills den nya har svarat. Startar den nya inte, eller avbryts installationen, tas den förra tillbaka av sig själv. Vad som gick fel står då i `~/.local/share/max-lite-007/misslyckad-uppdatering.txt`.
+Samma steg uppdaterar eller lagar en befintlig installation. Samtal, minne, dokument, utseende och valet av server rörs inte. Den förra versionen behålls tills den nya har svarat. Startar den nya inte, eller avbryts installationen, tas den förra tillbaka av sig själv. Vad som gick fel står då i `~/.local/share/max-lite-007/misslyckad-uppdatering.txt`.
 
-## Kommandon på din Jetson
+## Servern med modellen
+Appen frågar efter servern första gången. Skriv adressen, till exempel `192.168.1.20:11434`, tryck på **Hämta modeller** och välj. Du ändrar det senare under **Anpassa**.
+
+Servern måste ta emot anrop från nätverket, och modellen bör ha minst 32 000 tokens i kontext. Annars kapas långa samtal.
+
+### Ollama
+Starta servern med `OLLAMA_HOST=0.0.0.0`. Hämta sedan modellerna, ungefär 5 GB:
+
+```bash
+ollama pull hf.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic-GGUF:Q4_K_M
+```
+
+```bash
+ollama pull hf.co/gpustack/bge-m3-GGUF:Q4_K_M
+```
+
+Ge den första rätt kontext och stöd för **Tänk efter**. Spara det här som `Modelfile`:
+
+```text
+FROM hf.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic-GGUF:Q4_K_M
+RENDERER gemma4
+PARSER gemma4
+PARAMETER num_ctx 32768
+```
+
+```bash
+ollama create max-007:32k -f Modelfile
+```
+
+Välj `max-007:32k` för samtal och bge-m3 för dokumentsökning.
+
+### LM Studio
+Slå på **Serve on Local Network**, ladda modellen med minst 32 000 tokens i kontext och skriv adressen med porten, oftast `:1234`.
+
+### Annat
+- Andra servrar med OpenAI:s API kan fungera. Kräver servern en nyckel skriver du den i appen. Den sparas i en egen fil på kortet, visas aldrig igen och följer inte med i säkerhetskopian.
+- Utan sökmodell söks dokumenten bara på ord. Appen är utprovad med bge-m3. Byter du sökmodell läses dokumenten om.
+- Saknar modellen bildstöd säger appen till när du skickar en bild.
+
+## Ansiktet på LED-matrisen
+<img src="docs/bilder/ansikten.png" width="560" alt="Ansiktet i elva lägen, från redo till att servern är borta, med hatt och glasögon ritade i 13 gånger 8 punkter">
+
+- Det är rättvänt när USB-C sitter åt höger. Sitter kortet åt andra hållet: `max-lite-007 ansikte vand`.
+- Munnen följer texten medan svaret skrivs. När svaret är klart lyfter agenten på hatten.
+- Efter tio minuter utan att något händer dämpas ljuset.
+- Startar du en annan Arduino-app med en egen skiss försvinner ansiktet. Lägg tillbaka det med `max-lite-007 ansikte`.
+- Går ansiktet inte att lägga in fungerar allt annat ändå.
+
+## Kommandon på kortet
 
 | Kommando | Vad det gör |
 |---|---|
 | `max-lite-007 kod` | Ny engångskod för att koppla en enhet |
 | `max-lite-007 status` | Visar om allt är igång, ledigt minne och adresserna |
+| `max-lite-007 ansikte` | Lägger tillbaka ansiktet på LED-matrisen |
+| `max-lite-007 ansikte vand` | Vänder ansiktet upp och ner |
 | `max-lite-007 logg` | De senaste raderna i loggen |
 | `max-lite-007 sandlada` | Provar att sandlådan för kod håller tätt |
-| `max-lite-007 stoppa` / `starta` | Stänger av och frigör minnet, även efter omstart, och startar igen |
+| `max-lite-007 stoppa` / `starta` | Stänger av, även efter omstart, och startar igen |
+| `max-lite-007 version` | Visar versionen |
 | `max-lite-007 kopia` | Sparar samtal, minne, dokument, bilder och utseende i en fil. Skriv en mapp efter för att välja plats |
 | `max-lite-007 aterstall FIL` | Hämtar tillbaka allt från en sådan fil |
-| `max-lite-007 sticka` | Gör eller uppdaterar en USB-sticka som kör utan installation |
 | `max-lite-007 avinstallera` | Tar bort allt utom samtal, minne och dokument |
 
 ## Säkerhetskopia
 - Kör `max-lite-007 kopia /sökväg/till/en/annan/disk`. Utan mapp hamnar filen i din hemmapp. Det går bra medan MAX Lite är igång.
 - Kör `max-lite-007 aterstall FIL` för att hämta tillbaka allt. Hela kopian kontrolleras först, och inget ändras om den är skadad.
 - Kopian ersätter det du har. Det gamla flyttas till en egen mapp, `data-fore-…` i `~/.local/share/max-lite-007`, som du själv tar bort när allt ser rätt ut.
-- Kopplade enheter är inte med i kopian. De som är kopplade när du återställer förblir kopplade. På en ny Jetson kopplar du dem med `max-lite-007 kod`.
+- Kopplade enheter och serverns nyckel är inte med i kopian. De som är kopplade när du återställer förblir kopplade. På ett nytt kort kopplar du dem med `max-lite-007 kod`.
 - Kopian är inte krypterad. Den som har filen kan läsa allt.
 
 ## Personlighet och minne
@@ -147,64 +179,23 @@ Vid en uppdatering behålls den förra versionen tills den nya har svarat. Start
 ## Kod
 - Slå på **Tänk efter** när du ber om kod. Appen föreslår det. Svaret tar längre tid men blir oftare rätt.
 - Varje kodblock går att kopiera och ladda ner. Python går också att köra. Inget körs förrän du trycker på **Kör**, varje gång.
-- Koden körs i en låst sandlåda på din Jetson: utan nätverk, utan dina filer, högst 20 sekunder och med 300 MB minne. Bara Pythons standardbibliotek finns där, och inget sparas efteråt.
+- Koden körs i en låst sandlåda på kortet: utan nätverk, utan dina filer, högst 20 sekunder och med 300 MB minne. Bara Pythons standardbibliotek finns där, och inget sparas efteråt.
 - Kraschar koden kan du trycka på **Be om rättning**. Assistenten får se vad koden skrev ut när du ställer nästa fråga.
 - Installationen provar att sandlådan håller tätt. Gör den inte det stängs den av, och då går kod inte att köra alls.
 - Att koden körs utan fel betyder inte att den räknar rätt. Kontrollera resultatet.
 
 ## Bakgrundsjobb
-- **Sammanfatta** vid ett dokument läser hela filen, del för del. Räkna med ungefär 15–20 sekunder för varje del på 12 000 tecken. Enstaka uppgifter kan falla bort, så sök i dokumentet när en detalj är viktig.
+- **Sammanfatta** vid ett dokument läser hela filen, del för del. Hur lång tid det tar beror på din server. Enstaka uppgifter kan falla bort, så sök i dokumentet när en detalj är viktig.
 - **Skicka i bakgrunden** syns när **Tänk efter** är på. Svaret kommer när det är klart, och du kan chatta i ett annat samtal så länge.
 - Ett jobb körs åt gången, och högst 20 får vänta. Chatten går alltid före: jobbets pågående steg avbryts och görs om när chatten är tyst.
 - Förloppet syns under figuren. När ett jobb är klart säger figuren till, och fliken visar antalet, till exempel "(1) Max". Mobilen får ingen notis när sidan är stängd.
 - Jobb fortsätter efter en omstart. Stoppar du ett jobb försvinner också frågan.
 
-## USB-sticka
-Stickan kör MAX Lite 007 på en dator med Windows eller en Jetson med JetPack 7, utan att något installeras. Program, modeller och data ligger på stickan. På en Jetson kan du också installera från den.
-
-MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`, och vara installerad på samma Jetson. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
-
-### Skapa stickan på Windows
-Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.0-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
-
-1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
-2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och ghcr.io och kontrolleras, ungefär 5,7 GB. Bryts det fortsätter det där det var nästa gång.
-3. Klart. Samma sticka fungerar på både Windows och Jetson, och tar cirka 6,7 GB.
-
-- Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite 007 redan där uppdateras både Windows- och Jetson-delen, och samtal och dokument finns kvar.
-- Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
-- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet, tillsammans med motorns delar från `motor\docker` på en annan sticka.
-
-### På Windows
-Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite-007` på stickan och välj ett lösenord. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite 007, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
-
-### På Jetson
-Starta med `bash /sökväg/till/stickan/MAX-Lite-007/starta-jetson.sh` och välj:
-
-1. **Kör från stickan.** Inget installeras. För att köra kod behövs administratörslösenordet vid varje start. Sandlådan läggs in tillfälligt och tas bort vid stopp. Stoppa med Ctrl+C, vänta på "Stoppat" och mata ut stickan.
-2. **Installera på den här datorn.** Modellerna och motorn kopieras från stickan, så inget internet behövs. Du får frågan om samtal, minne och dokument på stickan ska följa med. De läggs utan lösenord på datorn, och ändras inte på stickan. Är MAX Lite 007 redan installerad uppdateras den, och samtalen där är orörda.
-
-- Installationen får adressen `:8087` och kommandot `max-lite-007`. Är MAX Lite igång stoppas den, för båda får inte plats i minnet. Byt med `max-lite-007 starta` och `max-lite starta`: den som startas stoppar den andra.
-- Vill du hoppa över frågan: `--kor` eller `--installera`.
-- Stickan har egna enheter och egna data. Inget synkas med installationen.
-- `max-lite-007 sticka` på en Jetson gör eller uppdaterar också en sticka, men utan motorn för installation. Installerar du från en sådan hämtas motorn från internet.
-
-**Lösenord på stickan.** Första gången du startar från stickan, eller gör en ny, kan du välja ett lösenord. Då krypteras samtal, minne, dokument och bilder, och lösenordet behövs vid varje start.
-
-- Glömmer du lösenordet går inget att få tillbaka. Fyra ord som inte hör ihop är lätta att minnas och svåra att gissa.
-- Byt med `starta-jetson.sh --byt-losenord` eller `Starta-Windows.cmd --byt-losenord`.
-- Program, modeller, loggar och filnamnens slumpade nummer är inte krypterade.
-- Har stickan använts utan lösenord kan rester av det gamla finnas kvar i minneskretsarna. Är det känsligt börjar du med en ny sticka.
-- Uppdatera stickan innan du väljer ett lösenord. En äldre version kan inte öppna krypterade data.
-- Trycker du bara på Enter är stickan utan lösenord, och den som hittar den kan läsa allt.
-
 ## Bra att veta
-- Trafiken är okrypterad HTTP. Använd den bara på ett nätverk du litar på.
-- Samtal, minne, dokument och bilder ligger i `~/.local/share/max-lite-007/data`.
-- Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
-  sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte.
-- Ansluter du din mail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Svar går genom din mailleverantör när du trycker på Skicka. Lösenordet eller nyckeln ligger i en egen fil på din
-  Jetson och följer inte med i säkerhetskopian.
+- Appen nås med okrypterad HTTP. Använd den bara på ett nätverk du litar på.
+- Samtal, minne, dokument och bilder ligger på kortet, i `~/.local/share/max-lite-007/data`.
+- Appen anropar servern du valt. Till internet går den bara när du slår på Webb eller Djupsök, eller ansluter din mail. Med Webb skickas sökorden till DuckDuckGo och sidorna i träfflistan hämtas. Frågan, minnet och dokumenten skickas inte dit.
+- Ansluter du din mail hämtas inkorgen var tionde minut, krypterat och skrivskyddat. Mailen läses av modellen på din server. Svar går genom din mailleverantör när du trycker på Skicka. Lösenordet ligger i en egen fil på kortet och följer inte med i säkerhetskopian.
 
 ## Ansluta mail
 Ett konto i taget. Öppna **Mail** i appen och välj:
@@ -223,7 +214,7 @@ Ett konto i taget. Öppna **Mail** i appen och välj:
   6. Slå på IMAP på outlook.com: Inställningar, E-post, Vidarebefordran och IMAP.
 
 ## Utveckla
-Backend i `backend/` (Python 3.12, FastAPI), gränssnitt i `frontend/` (React), installation i `installation/`.
+Backend i `backend/` (Python 3.12 eller 3.13, FastAPI), gränssnitt i `frontend/` (React), installation i `installation/`.
 
 ```powershell
 cd backend; uv run pytest -n 4
@@ -233,27 +224,21 @@ cd backend; uv run pytest -n 4
 cd frontend; npm test
 ```
 
-Bygg programmet som skapar stickor. Det hamnar i `dist-installer`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\paketera-installer.ps1
-```
-
-Prova uppdatering och återgång utan en Jetson, i Git Bash:
+Prova installation och återgång utan ett kort, i Git Bash:
 
 ```bash
 bash scripts/prov-uppdatering.sh
 ```
 
-| Mapp | Innehåll |
+| Fil eller mapp | Innehåll |
 |---|---|
-| `backend/` | Chatt, minne, dokument, jobb och sandlåda |
+| `backend/src/max_lite/llm.py` | Pratar med servern, `server.py` sparar valet |
+| `backend/src/max_lite/matrix.py` | Ritar ansiktet och skickar det till skissen |
+| `installation/ansikte/` | Skissen på mikrokontrollern, som bara visar det den får |
 | `frontend/` | Webbgränssnittet och figuren |
-| `installation/` | Installation, kommandot `max-lite` och USB-stickan |
-| `scripts/` | Bygger paketen, och prov för Jetson |
-| `testmaterial/` | Påhittade dokument och testfrågor |
+| `scripts/paketera.ps1` | Bygger paketet |
 
-Figuren i `frontend/src/figure` är kopierad från MAX Stabsassistent. Rättningar följer inte med automatiskt.
+Skripten för USB-stickan, Windows och Jetson finns kvar i repot men används inte på den här grenen.
 
 ## Licens
-Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser. Texterna för Windows-delen står i `LICENSER.txt` på stickan. Bygget skapar filen och stoppar om någon text saknas.
+Koden i det här repot har [MIT-licensen](LICENSE). Modellerna, motorn, Python och de andra öppna program som hämtas eller följer med i paketen har egna licenser.

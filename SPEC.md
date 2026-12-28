@@ -176,11 +176,15 @@ Stopp efter varje etapp för Pers OK.
     - **10c. Prov på kortet.** Installerat på Pers kort 2026-12-28: sandlådan håller tätt, tjänsten tar cirka 50 MB och 2,9 GB är
       ledigt. Med `max-007:32k` och bge-m3 i Ollama på Jetson fungerar chatt, tänkande, bilder, dokument och kod. Instruktionen om
       att vara ocensurerad fick modellen att bortse från minnet. Nu påminner appen om det bredvid frågor som handlar om
-      användaren (`prompt.RECALL`), och det gav rätt svar 125 av 126 gånger. Webb, mail och README återstår.
+      användaren (`prompt.RECALL`), och det gav rätt svar 125 av 126 gånger. README är skriven.
+      Webbsökningen fungerar inte från kortet: DuckDuckGo svarar 202 (robotkontroll) fem gånger av fem, men 200 från en
+      Windows-dator på samma nätverk, med samma anrop och även med Python 3.13. Appen ska inte maskeras för att ta sig förbi.
+      Webb och mail återstår.
     - **10d. Ansiktet på LED-matrisen.** 13 x 8 punkter med hatt och glasögon visar det som verkligen pågår, som figuren i appen:
       vilar, tänker, letar, granskar bild, skriver (munnen följer texten), kör kod, jobbar i bakgrunden, klar, fel, servern borta.
       Bilderna ritas i `matrix.py` och skickas genom Arduinos router till skissen i `installation/ansikte`, som installationen
       bygger på kortet. Rättvänt med USB-C åt höger, `max-lite-007 ansikte vand` vänder. Fel där stoppar inget annat.
+      Provat på Pers kort 2026-12-28: fungerar, och hela tjänsten tar i vila cirka 2 % av en kärna och 72 MB.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.
