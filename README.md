@@ -9,7 +9,7 @@
 Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Mac](#mac) · [Android](https://github.com/gunler/max-lite/releases/tag/v1.4.1-android) · [007](#max-lite-007) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Mac](#mac) · [Android](https://github.com/gunler/max-lite/releases/tag/v1.4.1-android) · [UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q) · [007](#max-lite-007) · [Kravspec](SPEC.md)
 
 <a href="docs/film/max-lite.mp4"><img src="docs/film/max-lite.gif" width="640" alt="Klipp ur reklamfilmen för MAX Lite"></a>
 
@@ -77,6 +77,7 @@ Det finns också en annan version, **[MAX Lite 007](https://github.com/gunler/ma
 - Den har egna samtal, inloggningar och kommandon, och kan ligga bredvid MAX Lite på samma [USB-sticka](#usb-sticka) och samma Jetson.
 - Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.1-007). Koden finns på grenen `MAX-Lite-007`.
 - Den finns också som [app för Android](https://github.com/gunler/max-lite/releases/tag/v1.4.1-android-007). Koden till den finns på grenen `android-007`.
+- Den finns även för [Arduino UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q), med ett ansikte på kortets LED-matris. Där körs modellen på en annan dator, i till exempel Ollama eller LM Studio. Koden finns på grenen [`uno-q-007`](https://github.com/gunler/max-lite/tree/uno-q-007).
 
 ## Installera eller uppdatera
 Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
