@@ -50,6 +50,7 @@ PROFILE = """(version 1)
 (allow sysctl-read
   (sysctl-name-prefix "hw.")
   (sysctl-name "kern.argmax")
+  (sysctl-name "kern.hostname")
   (sysctl-name "kern.osproductversion")
   (sysctl-name "kern.osrelease")
   (sysctl-name "kern.ostype")
@@ -165,7 +166,7 @@ def _follow(folder: Path, seconds: float) -> dict[str, Any]:
             python, "-I", "-B", "-X", "utf8", "-u", folder / "program.py",
         ],
         cwd=folder,
-        # Nothing about the user or the computer.
+        # Nothing about the user. The profile lets it see the name of the computer, for uname().
         env={"HOME": str(folder), "TMPDIR": str(folder), "PATH": "/usr/bin:/bin"},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
