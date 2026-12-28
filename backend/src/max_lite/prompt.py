@@ -1,5 +1,6 @@
 """What the model gets to read."""
 
+import re
 from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -93,6 +94,13 @@ def recent(messages: list[Row]) -> list[Row]:
     return window
 
 
+#: OPEN makes the model overlook the memories, but only does its own work when it stands first.
+#: With this beside the question 125 of 126 answers used them. The wording matters: when told to
+#: look in the list first, it now and then said that an allergy in the list was not there.
+RECALL = "\n\n(Använd det du minns om mig.)"
+#: Only then: on a plain "Hej!" the model would recite the list.
+ABOUT_ME = re.compile(r"\b(jag|mig|mej|min|mitt|mina|vi|oss|vår|vårt|våra)\b", re.IGNORECASE)
+
 #: Without this, Bolt E2B takes today's date from the prompt when asked for one in the picture.
 LOOK = "\n\n(Svara utifrån bilden. Syns det inte på bilden säger du det.)"
 
@@ -120,6 +128,13 @@ def build(
                 text = with_passages(text, passages, chosen)
         if message is shown[-1] and message.get("pictures"):
             text += LOOK
+        elif (
+            message is shown[-1]
+            and memories
+            and not (passages or last)
+            and ABOUT_ME.search(message["content"])
+        ):
+            text += RECALL
         if turns and turns[-1]["role"] == message["role"]:
             # A question that never got an answer. The template wants every other.
             turns[-1]["content"] += f"\n\n{text}"
