@@ -1,8 +1,10 @@
 """The profile and the memory, through the web and through the model."""
 
+from datetime import date
+
 import pytest
 
-from max_lite import config, memory
+from max_lite import config, memory, profile, prompt
 from max_lite.llm import ModelError
 
 LOOK = {"name": "Bosse", "accent": "#2f6f9f", "accessory": "crown", "tone": "lekfull"}
@@ -133,3 +135,16 @@ def test_forgetting_is_never_only_said(client, says, follow):
 )  # fmt: skip
 def test_only_what_may_be_a_memory_is_looked_at(message, told):
     assert memory.told(message) == told
+
+
+def test_the_model_is_reminded_of_the_memories_when_the_question_is_about_the_user():
+    def last(question, memories=({"text": "Hunden heter Bosse."},), **more):
+        rows = [{"role": "user", "content": question}]
+        return prompt.build(rows, date.today(), profile.get(), list(memories), **more)[-1][
+            "content"
+        ]
+
+    assert last("Vad heter min hund?").endswith(prompt.RECALL)
+    assert last("Hej!") == "Hej!"
+    assert last("Vad heter min hund?", memories=()) == "Vad heter min hund?"
+    assert prompt.RECALL not in last("Vad står det i mitt mail?", last="Mailet och frågan")
