@@ -166,7 +166,8 @@ Stopp efter varje etapp för Pers OK.
    Modellerna är desamma som på Jetson och hämtas vid första starten. Portarna är desamma som på Windows.
    Sandlådan är macOS egen, Seatbelt: inget nätverk, inga filer utom Python och en tom mapp, och inga andra program. macOS har
    ingen minnesgräns som håller, så appen mäter minnet och stoppar koden över 300 MB. Den provas vid varje start.
-   Paketet är inte signerat hos Apple. **Inte provad på en Mac än.**
+   Paketet är inte signerat hos Apple. Provad 2026-12-28 på en virtuell Mac hos GitHub (`.github/workflows/mac.yml`,
+   macOS 15, 8 GB): modellerna, Metal, ett svar, sandlådan och stopp. Släppt som `v1.3.0-mac`. Per har inte provat den än.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.

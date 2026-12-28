@@ -20,7 +20,8 @@ STOPPA
 Tryck Ctrl+C i fönstret och vänta på "Stoppat".
 
 UPPDATERA
-Stoppa och hämta MAX Lite igen med samma kommando som första gången.
+Stoppa och kör kommandot för den nya versionen. Det står på
+https://github.com/gunler/max-lite/releases
 Samtal, minne, dokument och modeller finns kvar.
 
 TA BORT

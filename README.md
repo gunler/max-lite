@@ -9,7 +9,7 @@
 Den minns dig, läser dina dokument och bilder, svarar på frågor och skriver kod.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Android](https://github.com/gunler/max-lite/releases/tag/v1.4.0-android) · [007](#max-lite-007) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Mac](#mac) · [Android](https://github.com/gunler/max-lite/releases/tag/v1.4.0-android) · [007](#max-lite-007) · [Kravspec](SPEC.md)
 
 <a href="docs/film/max-lite.mp4"><img src="docs/film/max-lite.gif" width="640" alt="Klipp ur reklamfilmen för MAX Lite"></a>
 
@@ -201,13 +201,13 @@ Starta med `bash /sökväg/till/stickan/MAX-Lite/starta-jetson.sh` och välj:
 För Mac med Apple-chip (M1 eller senare), macOS 13.3 eller senare och minst 8 GB minne, helst 16. Öppna Terminal och kör:
 
 ```bash
-curl -fL https://github.com/gunler/max-lite/releases/latest/download/MAX-Lite-mac.tar.gz | tar xz -C ~ && ~/MAX-Lite/Starta-Mac.command
+curl -fL https://github.com/gunler/max-lite/releases/download/v1.3.0-mac/MAX-Lite-mac.tar.gz | tar xz -C ~ && ~/MAX-Lite/Starta-Mac.command
 ```
 
 Första gången hämtas modellerna från huggingface.co, cirka 5 GB, och kontrolleras. Bryts det fortsätter det där det var. Sedan öppnas webbläsaren, och engångskoden står i fönstret. Nästa gång dubbelklickar du på `Starta-Mac` i mappen `MAX-Lite` i din hemmapp. Stoppa med Ctrl+C.
 
 - Allt ligger i `~/MAX-Lite`: program, modeller, samtal och dokument. Inget läggs någon annanstans. Släng mappen för att ta bort MAX Lite.
-- Uppdatera genom att stoppa och köra samma kommando igen. Samtal, minne, dokument och modeller finns kvar.
+- Uppdatera genom att stoppa och köra kommandot för en nyare version, som står vid [släppet](https://github.com/gunler/max-lite/releases/tag/v1.3.0-mac). Samtal, minne, dokument och modeller finns kvar.
 - Grafikdelen i Apple-chippet används genom Metal.
 - Bara den egna datorn når MAX Lite, om du inte startar med `--natverk`. Du kan välja ett lösenord, som på stickan.
 - Hämta med kommandot och inte med webbläsaren. MAX Lite är inte signerat hos Apple, så macOS stoppar det som hämtats med webbläsaren.
