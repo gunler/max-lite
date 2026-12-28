@@ -9,7 +9,7 @@
 Samma assistent som [MAX Lite](https://github.com/gunler/max-lite), med en ocensurerad modell och i förklädnad.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q) · [Kravspec](SPEC.md)
 
 <img src="docs/bilder/chatt.png" width="860" alt="MAX 007 i hatt, solglasögon och trenchcoat svarar på en fråga om ett dokument och visar källorna under svaret">
 
@@ -28,6 +28,8 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 > Modellen avböjer sällan en fråga och varnar inte. Svaren kan vara olämpliga, farliga eller helt fel. Du ansvarar själv för hur du använder dem, och 007 passar inte för barn.
 
 Funktionerna är desamma, och de två kan ligga bredvid varandra på samma sticka och samma Jetson.
+
+MAX Lite 007 finns även för [Arduino UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q), med ett ansikte på kortets LED-matris. Där körs modellen på en annan dator, i till exempel Ollama eller LM Studio. Koden finns på grenen [`uno-q-007`](https://github.com/gunler/max-lite/tree/uno-q-007).
 
 ## Vad den kan
 
