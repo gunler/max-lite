@@ -1,6 +1,7 @@
 """Writes LICENSER.txt for the Windows part of the stick, and stops the build if a text is missing.
 
-Run by paketera-windows.ps1 with the Python that is shipped: licenser.py WINDOWS_FOLDER OUTPUT
+Run by paketera.ps1 for the UNO Q, where there is no engine and no Python of our own, and by
+paketera-windows.ps1 with the Python that is shipped: licenser.py WINDOWS_FOLDER OUTPUT
 Texts that the packages leave out are saved in installation/windows/licenser, for exactly the
 versions below. When one of them changes, its text has to be checked again.
 """
@@ -113,6 +114,15 @@ def web_packages() -> list[tuple[str, str]]:
     return parts
 
 
+def engine_and_python(windows: Path) -> list[tuple[str, str]]:
+    return [
+        ("Motorn: llama.cpp och det som är inbyggt i den", saved("motorn")),
+        ("Motorn: LLVM OpenMP", (windows / "motor" / "LICENSE-LLVM-OpenMP").read_text("utf-8")),
+        ("Python", (windows / "python" / "LICENSE.txt").read_text("utf-8", "replace")),
+        ("Python: inbyggda delar", saved("python-delar")),
+    ]
+
+
 def main() -> None:
     windows, target = Path(sys.argv[1]), Path(sys.argv[2])
     library = windows / "bibliotek"
@@ -122,10 +132,7 @@ def main() -> None:
         fail("Motorn eller Python har bytt version. Kontrollera deras licenser.")
     parts = [
         ("MAX Lite", (ROOT / "LICENSE").read_text("utf-8")),
-        ("Motorn: llama.cpp och det som är inbyggt i den", saved("motorn")),
-        ("Motorn: LLVM OpenMP", (windows / "motor" / "LICENSE-LLVM-OpenMP").read_text("utf-8")),
-        ("Python", (windows / "python" / "LICENSE.txt").read_text("utf-8", "replace")),
-        ("Python: inbyggda delar", saved("python-delar")),
+        *(engine_and_python(windows) if (windows / "motor").is_dir() else []),
         ("SQLCipher, inbyggt i sqlcipher3", saved("sqlcipher")),
         ("OpenSSL, inbyggt i Python, sqlcipher3 och cryptography", saved("openssl")),
         ("Raqm, inbyggt i Pillow", saved("raqm")),
@@ -142,7 +149,10 @@ def main() -> None:
         texts.setdefault(text, []).append(name)
     line = "=" * 78
     body = [f"{line}\n{chr(10).join(names)}\n{line}\n\n{text}\n" for text, names in texts.items()]
-    target.write_text(INTRO + "\n\n" + "\n\n".join(body), "utf-8-sig", newline="\r\n")
+    intro = INTRO
+    if not (windows / "motor").is_dir():  # the UNO Q uses the Python it has, and no engine
+        intro = re.sub(r"- msvcp140\.dll.*?(?=\n- )\n", "", INTRO, flags=re.DOTALL)
+    target.write_text(intro + "\n\n" + "\n\n".join(body), "utf-8-sig", newline="\r\n")
     print(f"{len(parts)} delar, {len(texts)} texter")
 
 

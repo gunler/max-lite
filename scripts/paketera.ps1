@@ -39,6 +39,7 @@ foreach ($file in 'installera.sh', 'uppdatera.sh', 'sandlada.sh', 'gemensamt.sh'
     Copy-Item "$root\installation\$file" $package
 }
 Copy-Item "$root\installation\ansikte" $package -Recurse
+Invoke-Step 'Licenser' { uv run --quiet --project "$root\backend" python "$PSScriptRoot\licenser.py" $package "$dist\LICENSER.txt" }
 Invoke-Step 'Packar' { & "$env:SystemRoot\System32\tar.exe" -czf "$dist\max-lite-uno-q.tar.gz" -C $dist 'max-lite-uno-q' }
 $size = [math]::Round((Get-Item "$dist\max-lite-uno-q.tar.gz").Length / 1MB, 1)
 Write-Host "Klart: dist\max-lite-uno-q.tar.gz ($size MB)"

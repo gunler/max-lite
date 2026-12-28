@@ -9,7 +9,7 @@
 Kortet kör appen. Modellen kör du där du vill, i Ollama, LM Studio eller en annan server med OpenAI:s API.<br>
 Ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Servern](#servern-med-modellen) · [Ansiktet](#ansiktet-på-led-matrisen) · [Kommandon](#kommandon-på-kortet) · [Kravspec](SPEC.md)
+[Ladda ner](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q) · [Installera](#installera-eller-uppdatera) · [Servern](#servern-med-modellen) · [Ansiktet](#ansiktet-på-led-matrisen) · [Kommandon](#kommandon-på-kortet) · [Kravspec](SPEC.md)
 
 <img src="docs/bilder/chatt.png" width="860" alt="MAX 007 i hatt, solglasögon och trenchcoat svarar på en fråga om ett dokument och visar källorna under svaret">
 
@@ -64,23 +64,11 @@ Lita inte på minnet när det är viktigt, till exempel om en allergi. Modellen 
 ## Installera eller uppdatera
 Du behöver ett Arduino UNO Q med Debian 13, 500 MB ledigt utrymme och en server med en modell. Kortet behöver inte Docker, pip eller Node.
 
-1. Bygg paketet på Windows-datorn (kräver Node och uv):
+Kör det här på kortet, till exempel via SSH:
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\paketera.ps1
-   ```
-
-2. Kopiera det till kortet. Byt adressen mot ditt korts:
-
-   ```powershell
-   scp dist\max-lite-uno-q.tar.gz arduino@192.168.1.50:
-   ```
-
-3. Installera på kortet:
-
-   ```bash
-   tar xzf max-lite-uno-q.tar.gz && bash max-lite-uno-q/installera.sh
-   ```
+```bash
+curl -fL https://github.com/gunler/max-lite/releases/download/v1.3.0-uno-q/max-lite-uno-q.tar.gz | tar xz && bash max-lite-uno-q/installera.sh
+```
 
 Skriptet frågar efter kortets lösenord och skriver ut adressen, som slutar på `:8087`, och en engångskod. Första gången tar det ett par minuter extra, för då bygger kortet skissen till ansiktet. **Den ersätter den skiss som ligger på mikrokontrollern.** Saknas något av Arduinos bibliotek på kortet kan det hämtas från internet då.
 
@@ -222,6 +210,16 @@ cd backend; uv run pytest -n 4
 
 ```powershell
 cd frontend; npm test
+```
+
+Bygg paketet på en Windows-dator med Node och uv, kopiera det till kortet och installera som ovan:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\paketera.ps1
+```
+
+```powershell
+scp dist\max-lite-uno-q.tar.gz arduino@192.168.1.50:
 ```
 
 Prova installation och återgång utan ett kort, i Git Bash:
