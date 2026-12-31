@@ -57,6 +57,13 @@ CANNOT_FORGET = (
     "Jag kan inte glömma något själv. Öppna **Anpassa** och tryck på krysset vid det minne du "
     "vill ta bort. Där kan du också välja **Glöm allt**."
 )
+#: Soon over. Bolt E2B saves these too, and a stricter question made it save more of them or
+#: mix up who is who. Looked for in what it wants to save, so a fact told beside it is kept.
+PASSING = re.compile(
+    r"\bjust nu\b|\bom en (liten )?stund\b|\bi ?(dag|kväll|natt|morse)\b"
+    r"|\bi (förmiddags|eftermiddags)\b|\bnyss\b",
+    re.IGNORECASE,
+)
 SECRET = re.compile(
     r"lösenord|password|pin-?kod|portkod|api-?nyckel|personnummer|kontonummer|kortnummer",
     re.IGNORECASE,
@@ -89,6 +96,8 @@ async def find(message: str, message_id: int) -> tuple[db.Row | None, str]:
         found = str(answer.get("minne") or "") if answer.get("spara") or asked else ""
         if SECRET.search(found):
             raise Refused("Lösenord, koder och nummer sparas inte.")
+        if not asked and PASSING.search(found):
+            return None, ""
         if found.strip():
             memory, new = add(found, message_id)
             return (memory if new else None), ""
