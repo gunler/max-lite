@@ -26,22 +26,11 @@ step "1 av 5: Kontrollerar din Jetson"
 [ -f "${MAX_LITE_TEGRA:-/etc/nv_tegra_release}" ] || die "Hittar inte JetPack på den här datorn."
 python3 -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null ||
   die "Python 3.12 behövs. Det följer med JetPack 7."
-for tool in curl sha256sum systemctl docker; do
+for tool in curl sha256sum systemctl; do
   command -v "$tool" >/dev/null || die "Programmet $tool saknas."
 done
-docker info >/dev/null 2>&1 ||
-  die "Kommer inte åt Docker. Prova: sudo usermod -aG docker $USER   och logga sedan in på nytt."
-case "$(docker info --format '{{json .Runtimes}}')" in
-  *nvidia*) ;;
-  *) die "Docker saknar stöd för grafikkortet (nvidia-container-toolkit)." ;;
-esac
 memory=$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
 [ "$memory" -ge 7000 ] || die "Datorn har $memory MB minne. Det behövs 8 GB."
-# From the tests before this product. Their search model had the name that ours has now.
-trial=max-lite-modell
-[ -z "$(docker ps -q --filter "name=^$trial\$")" ] ||
-  die "Provmodellen $trial är igång och minnet räcker inte till båda.
-Vänta tills provet är klart, eller stäng den med: docker rm -f $trial"
 if [ ! -f "$UNIT" ] && curl -s -m 3 -o /dev/null "http://127.0.0.1:$PORT/"; then
   die "Något annat använder redan port $PORT."
 fi
@@ -49,7 +38,7 @@ fi
 need=1
 [ -f "$MODELS/$MODEL" ] || need=$((need + 5))
 [ -f "$MODELS/$VISION" ] && [ -f "$MODELS/$SEARCH" ] || need=$((need + 1))
-[ -n "$(engine_image)" ] || need=$((need + 12))
+[ -x "$ENGINE/llama-server" ] || need=$((need + 2))
 mkdir -p "$HOME_DIR" "$MODELS"
 mkdir -p -m 700 "$DATA"
 free=$(df -Pk "$HOME_DIR" | awk 'NR == 2 {print int($4 / 1048576)}')
@@ -59,9 +48,9 @@ say "Allt som behövs finns. $memory MB minne, $free GB ledigt."
 step "2 av 5: Modellerna"
 matches() { echo "$2  $1" | sha256sum -c --status 2>/dev/null; }
 
-# fetch WHAT FILE URL SHA BYTES
+# fetch WHAT FILE URL SHA BYTES [FOLDER]
 fetch() {
-  local what=$1 target="$MODELS/$2" url=$3 sha=$4 bytes=$5 part="$MODELS/$2.del" found
+  local what=$1 target="${6:-$MODELS}/$2" url=$3 sha=$4 bytes=$5 part="${6:-$MODELS}/$2.del" found
   if [ -f "$target" ] && matches "$target" "$sha"; then
     say "$what finns redan och är hel."
     return
@@ -89,14 +78,37 @@ fetch() {
 fetch "chattmodellen" "$MODEL" "$MODEL_URL" "$MODEL_SHA" "$MODEL_BYTES"
 fetch "bildtillägget" "$VISION" "$VISION_URL" "$VISION_SHA" "$VISION_BYTES"
 fetch "sökmodellen" "$SEARCH" "$SEARCH_URL" "$SEARCH_SHA" "$SEARCH_BYTES"
-if [ -z "$(engine_image)" ] && [ -f "$STICK/motor/docker/${IMAGE##*:}" ]; then
-  say "Lägger in motorn från stickan. Det tar några minuter ..."
-  python3 "$HERE/motor.py" "$STICK/motor/docker" "${IMAGE##*:}" "$STICK_IMAGE" | docker load ||
-    say "Det gick inte. Hämtar den från internet i stället."
+# Beside the engine that runs now, which stays until the new one has answered.
+listing="$HERE/motor.txt"
+if python3 "$HERE/motor.py" "$listing" "$ENGINE" 2>/dev/null; then
+  say "motorn finns redan och är hel."
+else
+  copied=""
+  for found in ${STICK:+"$STICK/motor/jetson"} "$HOME/.local/share/$OTHER_ID/motor/$ENGINE_VERSION"; do
+    [ -f "$found/llama-server" ] || continue
+    say "Hittade motorn här och kopierar (1 GB): $found"
+    if python3 "$HERE/motor.py" "$listing" "$ENGINE" "$found"; then copied=1; break; fi
+  done
+  if [ -z "$copied" ]; then
+    archives="$HOME_DIR/motor/hamtat"
+    mkdir -p "$archives"
+    parts=()
+    while IFS='|' read -r kind name url sha bytes; do
+      [ "$kind" = arkiv ] || continue
+      fetch "motorn, del $((${#parts[@]} + 1)) av 2" "$name" "$url" "$sha" "$bytes" "$archives" < /dev/null
+      parts+=("$archives/$name")
+    done < "$listing"
+    say "Packar upp motorn ..."
+    python3 "$HERE/motor.py" "$listing" "$ENGINE" "${parts[@]}" || die "Motorn gick inte att packa upp. Inget har ändrats."
+    rm -rf -- "$archives"
+  fi
 fi
-[ -n "$(engine_image)" ] || docker pull "$IMAGE"
-engine=$(engine_image)
-[ -n "$engine" ] || die "Motorn finns inte i Docker."
+devices=$(LD_LIBRARY_PATH="$ENGINE" "$ENGINE/llama-server" --list-devices 2>&1) || true
+case "$devices" in
+  *CUDA0*) ;;
+  *) die "Motorn hittar inte grafikkortet. Inget har ändrats. Den svarade:
+$devices" ;;
+esac
 
 step "3 av 5: Programmet"
 say "Behöver administratörsrätt för att $NAME ska starta av sig själv."
@@ -117,17 +129,21 @@ stop_other
 fresh="$HOME_DIR/app.ny"
 rm -rf -- "$fresh"
 mkdir -p "$fresh"
-cp -R "$HERE/bibliotek" "$HERE"/*.sh "$HERE/motor.py" "$HERE/LAS-MIG.txt" "$fresh/"
+cp -R "$HERE/bibliotek" "$HERE"/*.sh "$HERE/motor.py" "$HERE/motor.txt" "$HERE/LAS-MIG.txt" "$fresh/"
 PYTHONPATH="$fresh/bibliotek" python3 -c 'import max_lite.app' ||
   die "Programmet går inte att starta. Paketet kan vara skadat. Inget har ändrats."
 update_begin "$fresh"
+
+for url in "http://127.0.0.1:$MODEL_PORT/health" "http://127.0.0.1:$SEARCH_PORT/health"; do
+  if curl -s -m 3 -o /dev/null "$url"; then die "Något annat använder redan $url"; fi
+done
 
 unit=$(mktemp)
 cat > "$unit" <<UNIT
 [Unit]
 Description=$NAME
-After=network-online.target docker.service
-Wants=network-online.target
+After=network-online.target
+Wants=network-online.target $CHAT.service $SEARCHER.service
 
 [Service]
 User=$(id -un)
@@ -153,6 +169,38 @@ PrivateTmp=yes
 WantedBy=multi-user.target
 UNIT
 sudo install -m 644 "$unit" "$UNIT"
+# model_unit NAME WHAT ARGUMENTS: PartOf stops it with the program, also when the other MAX Lite
+# stops the program. It reaches nothing outside the computer, and not what the user has saved.
+model_unit() {
+  local name=$1 what=$2
+  shift 2
+  cat > "$unit" <<UNIT
+[Unit]
+Description=$NAME, $what
+PartOf=$SERVICE
+
+[Service]
+User=$(id -un)
+Environment=LD_LIBRARY_PATH=$ENGINE
+Environment=CUDA_CACHE_PATH=/var/cache/$ID
+CacheDirectory=$ID
+ExecStart=$ENGINE/llama-server $*
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=read-only
+InaccessiblePaths=$DATA
+InaccessiblePaths=-/run/docker.sock
+IPAddressDeny=any
+IPAddressAllow=localhost
+PrivateTmp=yes
+UNIT
+  sudo install -m 644 "$unit" "$MODEL_UNITS/$name.service"
+}
+model_unit "$CHAT" chattmodellen "${SERVE_ARGS[@]}" -m "$MODELS/$MODEL" --mmproj "$MODELS/$VISION" "${CHAT_ARGS[@]}"
+model_unit "$SEARCHER" sökmodellen "${SERVE_ARGS[@]}" -m "$MODELS/$SEARCH" "${SEARCH_ARGS[@]}"
 sudo ln -sf "$APP/max-lite.sh" "$COMMAND"
 chmod +x "$APP/max-lite.sh"
 
@@ -165,18 +213,6 @@ if ! bash "$APP/max-lite.sh" sandlada; then
 fi
 
 step "4 av 5: Startar"
-# Only 127.0.0.1: the model servers have no login of their own.
-serve() {
-  local name=$1
-  shift
-  docker run -d --name "$name" --restart unless-stopped --runtime nvidia --network host \
-    --log-opt max-size=10m --log-opt max-file=2 -v "$MODELS:/modeller:ro" \
-    "$engine" llama-server --host 127.0.0.1 --parallel 1 --n-gpu-layers 999 --cache-ram 0 "$@" >/dev/null
-}
-serve "$CONTAINER" -m "/modeller/$MODEL" --mmproj "/modeller/$VISION" --alias chatt \
-  --port "$MODEL_PORT" --ctx-size 36864 --jinja --lazy-mode on --load-mode mmap --temp 1.0 --top-p 0.95
-serve "$SEARCH_CONTAINER" -m "/modeller/$SEARCH" --alias bge-m3 --port "$SEARCH_PORT" --embeddings \
-  --pooling cls --ctx-size 2048 --batch-size 2048 --ubatch-size 2048
 sudo systemctl daemon-reload
 sudo systemctl enable --quiet "$SERVICE"
 sudo systemctl restart "$SERVICE"
@@ -184,9 +220,9 @@ wait_for "http://127.0.0.1:$PORT/api/health" 40 ||
   die "Programmet startade inte. Se: $ID logg"
 say "Programmet är igång. Väntar på modellerna, det kan ta ett par minuter ..."
 wait_for "http://127.0.0.1:$MODEL_PORT/health" 300 ||
-  die "Modellen startade inte inom fem minuter. Se: docker logs $CONTAINER"
+  die "Modellen startade inte inom fem minuter. Se: journalctl -u $CHAT -n 80"
 wait_for "http://127.0.0.1:$SEARCH_PORT/health" 120 ||
-  die "Sökmodellen startade inte. Se: docker logs $SEARCH_CONTAINER"
+  die "Sökmodellen startade inte. Se: journalctl -u $SEARCHER -n 80"
 update_done
 rm -f -- "$MODELS/$OLD_SEARCH"
 

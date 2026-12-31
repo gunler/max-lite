@@ -33,7 +33,7 @@ utom sökorden när Per själv slår på Webb och, om Per ansluter sin mail, mai
 |---|---|
 | Chatt och bilder | Nemotron 3.5 Bolt E2B Q4_K_M med bildtillägg Q8, kontext 36 864 |
 | Dokumentsökning | BGE-M3 Q4_K_M, kombinerat med nyckelord |
-| Motor | llama.cpp i Docker, låst till den containerversion som provades |
+| Motor | llama.cpp som vanliga filer, utan Docker. Version och kontrollsummor är låsta i `installation/motor.txt` |
 
 Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rätt stycke först för 19 av 19 frågor, mot 14 av 19 med EmbeddingGemma 2. EmbeddingGemma 2 klarar även bild och ljud, och kan läggas till om sådan sökning behövs.
 
@@ -58,7 +58,9 @@ Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rät
 - Varje enhet kopplas en gång med en engångskod som visas på Jetson. Enheter går att koppla bort.
 - Trafiken är okrypterad HTTP i första versionen, så den ska bara användas på ett nätverk Per litar på.
 - Sandlådan: inget nätverk, ingen åtkomst till filer, låst minne, låst tid och inga rättigheter.
-- Backend får inte styra Docker, för det ger i praktiken höga rättigheter på Jetson. Sandlådan startas i stället
+- Modellservrarna är två tjänster i systemd som startar och stannar med programmet. De når bara den egna datorn, kan inte
+  skriva i systemet eller i hemmappen, och kommer inte åt samtal, minne och dokument.
+- Backend får inte styra Docker, om det finns på datorn, för det ger i praktiken höga rättigheter. Sandlådan startas i stället
   av systemd när backend ansluter till en socket. Kod från modellen körs aldrig utanför sandlådan. Klarar
   sandlådan inte provet vid installationen är den avstängd.
 - Efter installationen gör appen inga egna anrop till internet. Undantaget är Webb, som är av från början: med den på skickas
@@ -82,8 +84,8 @@ Per valde BGE-M3 för dokumentsökningen 2026-12-23. Med provdokumenten kom rät
 
 ## 6. Installation
 Ett kommando på en Jetson med JetPack 7.2.1:
-1. kontrollerar JetPack, minne, disk och Docker
-2. hämtar container, modeller, backend och gränssnitt, och kontrollerar filerna mot kontrollsummor
+1. kontrollerar JetPack, minne och disk
+2. hämtar motor, modeller, backend och gränssnitt, och kontrollerar filerna mot kontrollsummor
 3. startar allt och ser till att det startar automatiskt
 4. skriver ut adressen och engångskoden
 
@@ -112,13 +114,13 @@ Stopp efter varje etapp för Pers OK.
    Den provas vid varje start med en betesfil på stickan. Den håller även mot stickan, trots att exFAT saknar filrättigheter.
    `MAX-Lite-sticka.exe` och `MAX-Lite-007-sticka.exe` (`scripts/paketera-installer.ps1`, en per gren) gör en sticka för
    både Windows och Jetson på en Windows-dator (beslutat 2026-12-25). Allt som skiljer de två åt står i
-   `installation/variant.sh`. Motorn till Jetson tas ur samma bild som installationen använder, och varje fil är låst i
+   `installation/variant.sh`. Motorn till Jetson är samma filer som installationen använder, och varje fil är låst i
    `installation/motor.txt`.
    `starta-jetson.sh` frågar om MAX Lite ska köras från stickan eller installeras. Installationen tar modeller och motor
    från stickan, utan internet. De två är skilda installationer, och bara en är igång åt gången på Jetson.
    På Windows ligger MAX Lite på port 8760 och 007 på 8767: på en AMD-dator visades llamas egen sida i stället för MAX Lite
    på 8080. På Jetson ligger MAX Lite på 8080 och 007 på 8087.
-   Provat 2026-12-23 med `scripts/prov-utan-docker.sh`: modellerna går att köra på Jetson utan Docker, från disken,
+   Provat 2026-12-23: modellerna går att köra på Jetson utan Docker, från disken,
    med 25,6 tokens/s. Programmet tar cirka 0,8 GB.
 
 7. **Android.** Allt körs på telefonen. Påbörjad 2026-12-23 på grenen `android`, där planen och mätningarna står.
@@ -168,6 +170,13 @@ Stopp efter varje etapp för Pers OK.
    ingen minnesgräns som håller, så appen mäter minnet och stoppar koden över 300 MB. Den provas vid varje start.
    Paketet är inte signerat hos Apple. Provad 2026-12-28 på en virtuell Mac hos GitHub (`.github/workflows/mac.yml`,
    macOS 15, 8 GB): modellerna, Metal, ett svar, sandlådan och stopp. Släppt som `v1.3.0-mac`. Per har inte provat den än.
+
+11. **Ny motor utan Docker.** Per bad om den 2026-12-31. llama.cpp b13849 från llama.cpps egen utgåva i stället för NVIDIAs container.
+   Mätt på Jetson: 33 tokens/s mot 25,7, och första ordet efter en lång text på 2,8 s mot 8,4. Den tar 1,0 GB på disken mot 2,0.
+   Bilder läses med högst 1 120 bildtokens, för med motorns eget värde lästes brev och kvitton sämre. Det gäller även Windows
+   och Mac, som har kvar llama.cpp b13643. Där gav gränsen dubbelt så många bildtokens för ett brev, 584 mot 283.
+   Dokumenten behöver inte läsas in på nytt. En uppdatering från 1.3.1 tar bort containrarna först när den nya har svarat.
+   Minnet sparar inte längre det som snart är över, som "just nu" och "idag", om Per inte ber om det.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.

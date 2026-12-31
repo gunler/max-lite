@@ -44,12 +44,11 @@ $models = foreach ($name in 'SEARCH', 'VISION', 'MODEL') {
     "$file|$url|$sha|$bytes"
 }
 [IO.File]::WriteAllLines("$work\modeller.txt", [string[]]$models)
-# The engine for the Jetson: motor.txt must be about the image that the Jetson uses.
-if ($values.IMAGE -notmatch '^ghcr\.io/(\S+)@sha256:([0-9a-f]{64})$') { throw 'IMAGE i gemensamt.sh gick inte att läsa.' }
-$repository, $digest = $Matches[1], $Matches[2]
-$engine = [IO.File]::ReadAllLines("$root\installation\motor.txt")
-if (-not $engine[0].StartsWith("blob|$digest|")) { throw 'motor.txt hör till en annan motor. Kör scripts\lista-motor.mjs.' }
-[IO.File]::WriteAllLines("$work\motor.txt", [string[]](@("bild|$($values.IMAGE)|$repository") + $engine))
+# The engine for the Jetson: motor.txt must be about the version that the Jetson uses.
+if ([IO.File]::ReadAllLines("$root\installation\motor.txt")[0] -ne "version|$($values.ENGINE_VERSION)") {
+    throw 'motor.txt hör till en annan motor. Kör scripts\lista-motor.mjs.'
+}
+Copy-Item "$root\installation\motor.txt" "$work\motor.txt"
 
 $version = [regex]::Match([IO.File]::ReadAllText("$root\backend\src\max_lite\__init__.py"), '__version__ = "([\d.]+)"').Groups[1].Value
 [IO.File]::WriteAllText("$work\version.cs", @"

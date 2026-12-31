@@ -1,71 +1,96 @@
-"""Writes the engine on the USB stick as an image that "docker load" can read, so installing
-needs no internet.   python3 motor.py FOLDER SHA-OF-THE-MANIFEST NAME | docker load
+"""Puts the engine in place, or checks one that is there. Every file has its checksum in motor.txt.
+  python3 motor.py LIST TARGET [ARCHIVES, or a folder with the files]
 
-Everything is checked against that one checksum while it is written. What Docker needs to find
-the image comes last, so if a file is damaged there is no image at all."""
+TARGET is swapped in when everything is whole: a damaged source or a power cut changes nothing."""
 
 import hashlib
-import io
-import json
+import os
+import shutil
 import sys
 import tarfile
+from contextlib import suppress
 from pathlib import Path
 
-
-class Checked:
-    """A file that has been read to the end has the right checksum, or there is an error."""
-
-    def __init__(self, path: Path) -> None:
-        self.file, self.sha, self.sum = path.open("rb"), path.name, hashlib.sha256()
-
-    def read(self, size: int = -1) -> bytes:
-        raw = self.file.read(size)
-        self.sum.update(raw)
-        return raw
-
-    def finish(self) -> None:
-        self.file.close()
-        if self.sum.hexdigest() != self.sha:
-            raise ValueError(f"{self.sha} är skadad")
+PIECE = 1 << 20
 
 
-def whole(path: Path) -> bytes:
-    file = Checked(path)
-    raw = file.read()
-    file.finish()
-    return raw
+def wanted(listing: Path) -> dict[str, tuple[str, int]]:
+    """Name: checksum and size."""
+    lines = [x.split("|") for x in listing.read_text("utf-8").splitlines()]
+    return {x[1]: (x[2], int(x[3])) for x in lines if x[0] == "fil"}
 
 
-def write(folder: Path, sha: str, name: str, target) -> None:
-    manifest = json.loads(whole(folder / sha))
-    config = manifest["config"]["digest"].removeprefix("sha256:")
-    layers = [x["digest"].removeprefix("sha256:") for x in manifest["layers"]]
-    with tarfile.open(fileobj=target, mode="w|", bufsize=1 << 20) as out:
+def summed(source, target=None) -> str:
+    found = hashlib.sha256()
+    while part := source.read(PIECE):
+        found.update(part)
+        if target:
+            target.write(part)
+    return found.hexdigest()
 
-        def add(called: str, size: int, file) -> None:
-            entry = tarfile.TarInfo(called)
-            entry.size = size
-            out.addfile(entry, file)
 
-        for layer in layers:
-            file = Checked(folder / layer)
-            add(f"{layer}.tar.gz", (folder / layer).stat().st_size, file)
-            file.finish()
-        raw = whole(folder / config)
-        add(f"{config}.json", len(raw), io.BytesIO(raw))
-        about = [
-            {
-                "Config": f"{config}.json",
-                "RepoTags": [name],
-                "Layers": [f"{layer}.tar.gz" for layer in layers],
-            }
-        ]
-        raw = json.dumps(about).encode()
-        add("manifest.json", len(raw), io.BytesIO(raw))
+def whole(files: dict[str, tuple[str, int]], folder: Path) -> bool:
+    for name, (sha, size) in files.items():
+        file = folder / name
+        if not file.is_file() or file.stat().st_size != size:
+            return False
+        with file.open("rb") as raw:
+            if summed(raw) != sha:
+                return False
+    return True
+
+
+def pieces(source: Path):
+    """Every file in the source. Its name there is never used as a path."""
+    if source.is_dir():
+        for file in source.iterdir():
+            if file.is_file():
+                with file.open("rb") as raw:
+                    yield file.stat().st_size, raw
+        return
+    with tarfile.open(source, "r|gz") as archive:
+        for entry in archive:
+            if entry.isfile():
+                yield entry.size, archive.extractfile(entry)
+
+
+def put(files: dict[str, tuple[str, int]], target: Path, sources: list[Path]) -> None:
+    new, old = target.with_name(target.name + ".ny"), target.with_name(target.name + ".bort")
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir(parents=True)
+    sizes = {size for _, size in files.values()}
+    names = {sha: name for name, (sha, _) in files.items()}
+    for source in sources:
+        for size, raw in pieces(source):
+            if size not in sizes:
+                continue
+            part = new / "del"
+            with part.open("wb") as out:
+                name = names.get(summed(raw, out))
+                out.flush()
+                os.fsync(out.fileno())
+            if name is None:
+                part.unlink()
+                continue
+            with suppress(OSError):  # a USB stick has no such thing
+                part.chmod(0o755)
+            part.replace(new / name)
+    if not whole(files, new):
+        shutil.rmtree(new, ignore_errors=True)
+        raise ValueError("den är inte hel")
+    shutil.rmtree(old, ignore_errors=True)
+    if target.exists():
+        target.rename(old)
+    new.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
 
 
 if __name__ == "__main__":
+    listing, target, *sources = map(Path, sys.argv[1:])
     try:
-        write(Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.stdout.buffer)
-    except (OSError, ValueError, KeyError) as err:
-        sys.exit(f"Motorn på stickan går inte att läsa: {err}")
+        if sources:
+            put(wanted(listing), target, sources)
+        elif not whole(wanted(listing), target):
+            sys.exit(1)
+    except (OSError, EOFError, ValueError, tarfile.TarError) as err:
+        sys.exit(f"Motorn gick inte att läsa: {err}")

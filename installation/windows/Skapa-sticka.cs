@@ -34,7 +34,7 @@ class Model
     {
         return Lines("modeller.txt")
             .Select(x => new Model { Name = x[0], Text = x[0], Url = x[1], Sha = x[2], Bytes = long.Parse(x[3]) })
-            .Concat(Engine.Parts()).ToList();
+            .ToList();
     }
 
     public static List<string[]> Lines(string resource)
@@ -50,42 +50,24 @@ class Model
     }
 }
 
-/// <summary>The engine for the Jetson, from the image that an installation there uses. The parts are
-/// kept on the stick for installing, and the files in them are what runs from the stick.</summary>
+/// <summary>The engine for the Jetson, from the archives that an installation there uses. The same files
+/// run from the stick and are copied when it is installed, so the archives are not kept.</summary>
 static class Engine
 {
-    public const string Type = "application/vnd.docker.distribution.manifest.v2+json";
+    public const string Folder = @"motor\hamtat";
     static readonly List<string[]> lines = Model.Lines("motor.txt");
-    public static readonly string Image = lines[0][1], Repository = lines[0][2];
-    public static readonly string Host = "https://ghcr.io/";
 
-    /// <summary>The manifest, the settings and then the layers.</summary>
-    public static List<Model> Parts()
+    public static List<Model> Archives()
     {
-        return lines.Where(x => x[0] == "blob").Select(x => new Model
+        return lines.Where(x => x[0] == "arkiv").Select(x => new Model
         {
-            Name = x[1], Sha = x[1], Bytes = long.Parse(x[2]), Folder = @"motor\docker", Text = "motorn till Jetson",
-            Url = Host + "v2/" + Repository + "/" + x[3] + "/sha256:" + x[1],
+            Name = x[1], Url = x[2], Sha = x[3], Bytes = long.Parse(x[4]), Folder = Folder, Text = "motorn till Jetson",
         }).ToList();
     }
 
     public static List<Model> Files()
     {
         return lines.Where(x => x[0] == "fil").Select(x => new Model { Name = x[1], Sha = x[2], Bytes = long.Parse(x[3]) }).ToList();
-    }
-
-    /// <summary>Anyone gets one, for a few minutes, without an account.</summary>
-    public static string Token()
-    {
-        var request = (HttpWebRequest)WebRequest.Create(Host + "token?scope=repository:" + Repository + ":pull");
-        request.Timeout = 30000;
-        using (var response = request.GetResponse())
-        using (var reader = new StreamReader(response.GetResponseStream()))
-        {
-            var found = System.Text.RegularExpressions.Regex.Match(reader.ReadToEnd(), "\"token\"\\s*:\\s*\"([^\"]+)\"");
-            if (!found.Success) throw new IOException("ghcr.io svarade inte som väntat.");
-            return found.Groups[1].Value;
-        }
     }
 }
 
@@ -110,7 +92,7 @@ class Maker
     /// <summary>How much is left to fetch. Files that are there are checked later.</summary>
     public long Missing()
     {
-        return Model.All().Sum(m => Size(At(m)) == m.Bytes ? 0 : m.Bytes - Math.Min(m.Bytes, Size(At(m) + ".del")));
+        return Model.All().Concat(EngineIsThere() ? new List<Model>() : Engine.Archives()).Sum(m => Size(At(m)) == m.Bytes ? 0 : m.Bytes - Math.Min(m.Bytes, Size(At(m) + ".del")));
     }
 
     string At(Model model) { return Path.Combine(stick, model.Folder, model.Name); }
@@ -128,10 +110,17 @@ class Maker
             if (free < need)
                 throw new Problem(string.Format("Det finns {0:0.0} GB ledigt på stickan men det behövs {1:0.0} GB.", free / 1e9, need / 1e9));
             Directory.CreateDirectory(Path.Combine(stick, "modeller"));
-            Directory.CreateDirectory(Path.Combine(stick, "motor", "docker"));
+            Directory.CreateDirectory(Path.Combine(stick, "motor"));
             // The models first: until the program is swapped, an old stick works as before.
             foreach (var model in Model.All()) Fetch(model);
-            UnpackEngine();
+            if (!EngineIsWhole())
+            {
+                Directory.CreateDirectory(Path.Combine(stick, Engine.Folder));
+                foreach (var archive in Engine.Archives()) Fetch(archive);
+                UnpackEngine();
+            }
+            Remove(Path.Combine(stick, Engine.Folder));
+            Remove(Path.Combine(stick, "motor", "docker"));  // from 1.3.1 or older
             Unpack();
             report("Klart!", 1);
         }
@@ -174,36 +163,39 @@ class Maker
 
     bool EngineIsThere()
     {
-        var version = Path.Combine(EngineAt(""), "version.txt");
-        return File.Exists(version) && File.ReadAllText(version).Trim() == Engine.Image
-            && Engine.Files().All(x => Size(Path.Combine(EngineAt(""), x.Name)) == x.Bytes);
+        return Engine.Files().All(x => Size(Path.Combine(EngineAt(""), x.Name)) == x.Bytes);
     }
 
-    /// <summary>Takes the files out of the layers. They are known by their checksums, not their names.</summary>
+    const string Checking = "Kontrollerar motorn till Jetson";
+
+    bool EngineIsWhole()
+    {
+        return EngineIsThere() && Engine.Files().All(x => Sum(Path.Combine(EngineAt(""), x.Name), Checking, x.Bytes) == x.Sha);
+    }
+
+    /// <summary>Takes the files out of the archives. They are known by their checksums, not their names.</summary>
     void UnpackEngine()
     {
-        const string Checking = "Kontrollerar motorn till Jetson";
         var files = Engine.Files();
-        if (EngineIsThere() && files.All(x => Sum(Path.Combine(EngineAt(""), x.Name), Checking, x.Bytes) == x.Sha)) return;
         string fresh = EngineAt(".ny"), old = EngineAt(".bort"), work = Path.Combine(fresh, "del");
         Remove(fresh);
         Directory.CreateDirectory(fresh);
         var left = files.GroupBy(x => x.Sha).ToDictionary(x => x.Key, x => x.ToList());
-        foreach (var layer in Engine.Parts().Skip(2))
+        foreach (var archive in Engine.Archives())
         {
-            using (var packed = File.OpenRead(At(layer)))
+            using (var packed = File.OpenRead(At(archive)))
             using (var tar = new GZipStream(packed, CompressionMode.Decompress))
             {
                 var head = new byte[512];
                 while (Fill(tar, head, 512) == 512)
                 {
                     Stop();
-                    report("Packar upp motorn till Jetson ...", (double)packed.Position / layer.Bytes);
+                    report("Packar upp motorn till Jetson ...", (double)packed.Position / archive.Bytes);
                     var digits = Encoding.ASCII.GetString(head, 124, 12).Trim('\0', ' ');
                     long size = digits == "" ? 0 : Convert.ToInt64(digits, 8);
                     bool wanted = (head[156] == '0' || head[156] == 0) && left.Values.Any(x => x[0].Bytes == size);
-                    var sha = Take(tar, size, wanted ? work : null, packed, layer.Bytes);
-                    Take(tar, (512 - size % 512) % 512, null, packed, layer.Bytes);
+                    var sha = Take(tar, size, wanted ? work : null, packed, archive.Bytes);
+                    Take(tar, (512 - size % 512) % 512, null, packed, archive.Bytes);
                     List<Model> found;
                     if (sha == null || !left.TryGetValue(sha, out found)) continue;
                     foreach (var x in found) File.Copy(work, Path.Combine(fresh, x.Name));
@@ -216,7 +208,6 @@ class Maker
         foreach (var x in files)
             if (Sum(Path.Combine(fresh, x.Name), Checking, x.Bytes) != x.Sha)
                 throw new Problem("Motorn till Jetson blev skadad på stickan. Försök igen, eller prova en annan sticka.");
-        File.WriteAllText(Path.Combine(fresh, "version.txt"), Engine.Image + "\n");
         Remove(old);
         if (Directory.Exists(EngineAt(""))) Directory.Move(EngineAt(""), old);
         Directory.Move(fresh, EngineAt(""));
@@ -269,12 +260,6 @@ class Maker
                 request.Timeout = 30000;
                 request.ReadWriteTimeout = 60000;
                 if (before > 0) request.AddRange(before);
-                if (Server == null && model.Url.StartsWith(Engine.Host))
-                {
-                    // Not sent on to where the file really is: .NET leaves it out when it is redirected.
-                    request.Headers["Authorization"] = "Bearer " + Engine.Token();
-                    request.Accept = Engine.Type;
-                }
                 using (var response = (HttpWebResponse)request.GetResponse())
                 using (var from = response.GetResponseStream())
                 {
@@ -530,7 +515,7 @@ class Window : Form
         var work = new Maker(stick.Root, Report);
         var missing = work.Missing();
         var question = Variant.Name + " läggs i " + stick.Root + Variant.Folder + ". Annat på stickan rörs inte.\n\n"
-            + (missing > 0 ? string.Format("Upp till {0:0.0} GB hämtas från huggingface.co och ghcr.io. Bryts det fortsätter det nästa gång.\n\n", missing / 1e9) : "")
+            + (missing > 0 ? string.Format("Upp till {0:0.0} GB hämtas från huggingface.co och github.com. Bryts det fortsätter det nästa gång.\n\n", missing / 1e9) : "")
             + "Vill du fortsätta?";
         if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         maker = work;

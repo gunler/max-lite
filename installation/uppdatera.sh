@@ -10,9 +10,7 @@ was_on=""
 update_begin() {
   local fresh=$1 name cut_off=""
   if [ ! -d "$APP" ] && [ ! -d "$OLD_APP" ]; then  # the first time: nothing to go back to
-    for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
-      if has_container "$name"; then docker rm -f "$name" >/dev/null; fi
-    done
+    remove_containers
     mv -- "$fresh" "$APP"
     return
   fi
@@ -25,33 +23,36 @@ update_begin() {
     rm -rf -- "$APP"
   else
     if [ -f "$UNIT" ]; then cp -- "$UNIT" "$APP/forra.service"; fi
+    for name in "$CHAT" "$SEARCHER"; do
+      if [ -f "$MODEL_UNITS/$name.service" ]; then cp -- "$MODEL_UNITS/$name.service" "$APP/forra-$name.service"; fi
+    done
     mv -- "$APP" "$OLD_APP"
   fi
-  for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
+  # The models of 1.3.1 or older are in Docker. They are only stopped until this one has answered.
+  for name in "$CHAT" "$SEARCHER"; do
     if has_container "$name-gammal"; then
-      if [ -n "$cut_off" ]; then
+      if [ -n "$cut_off" ]; then  # 1.3.1 or older was cut off, and this is the one that works
         if has_container "$name"; then docker rm -f "$name" >/dev/null; fi
-        continue
+        docker rename "$name-gammal" "$name"
+      else
+        docker rm -f "$name-gammal" >/dev/null
       fi
-      docker rm -f "$name-gammal" >/dev/null  # left by an update that succeeded
     fi
-    if has_container "$name"; then
-      docker stop "$name" >/dev/null
-      docker rename "$name" "$name-gammal"
-    fi
+    if has_container "$name"; then docker stop "$name" >/dev/null; fi
   done
   mv -- "$fresh" "$APP"
 }
 
 # The new version has answered.
 update_done() {
-  local name
+  local engine
   updating=""
   rm -rf -- "$OLD_APP.bort"
   if [ -d "$OLD_APP" ]; then mv -- "$OLD_APP" "$OLD_APP.bort"; fi  # all at once, unlike rm
   rm -rf -- "$OLD_APP.bort" "$FAILED_LOG"
-  for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
-    if has_container "$name-gammal"; then docker rm -f "$name-gammal" >/dev/null; fi
+  remove_containers
+  for engine in "$HOME_DIR/motor"/*; do
+    if [ "$engine" != "$ENGINE" ]; then rm -rf -- "$engine"; fi
   done
 }
 
@@ -67,9 +68,9 @@ update_undo() {
     umask 077
     {
       journalctl -u "$SERVICE" -n 80 --no-pager
-      for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
+      for name in "$CHAT" "$SEARCHER"; do
         printf '\n== %s\n' "$name"
-        docker logs --tail 80 "$name"
+        journalctl -u "$name" -n 80 --no-pager
       done
     } > "$FAILED_LOG" 2>&1
   )
@@ -78,10 +79,12 @@ update_undo() {
     rm -rf -- "$APP"
     mv -- "$OLD_APP" "$APP"
   fi
-  for name in "$CONTAINER" "$SEARCH_CONTAINER"; do
-    if has_container "$name-gammal"; then
-      if has_container "$name"; then docker rm -f "$name" >/dev/null; fi
-      docker rename "$name-gammal" "$name"
+  for name in "$CHAT" "$SEARCHER"; do
+    if [ -f "$APP/forra-$name.service" ]; then
+      sudo install -m 644 "$APP/forra-$name.service" "$MODEL_UNITS/$name.service"
+    else  # the one before had its models in Docker
+      sudo systemctl stop "$name.service" 2>/dev/null
+      sudo rm -f -- "$MODEL_UNITS/$name.service"
     fi
   done
   if [ -f "$APP/forra.service" ]; then sudo install -m 644 "$APP/forra.service" "$UNIT"; fi
@@ -91,7 +94,9 @@ update_undo() {
     box_off
     say "Den förra versionen är tillbaka. Den var avstängd och är det fortfarande."
   else
-    docker start "$CONTAINER" "$SEARCH_CONTAINER" >/dev/null
+    for name in "$CHAT" "$SEARCHER"; do
+      if has_container "$name"; then docker start "$name" >/dev/null; fi
+    done
     sudo systemctl enable --quiet "$SERVICE"
     sudo systemctl start "$SERVICE"
     (  # with the walls of that version

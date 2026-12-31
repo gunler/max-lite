@@ -16,17 +16,16 @@ case "${1:-}" in
   sandlada) run prova-sandlada ;;
   status)
     say "Programmet: $(systemctl is-active "$SERVICE" || true)"
-    say "Modellen:   $(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo saknas)"
-    say "Sökningen:  $(docker inspect -f '{{.State.Status}}' "$SEARCH_CONTAINER" 2>/dev/null || echo saknas)"
+    say "Modellen:   $(systemctl is-active "$CHAT" || true)"
+    say "Sökningen:  $(systemctl is-active "$SEARCHER" || true)"
     say "Sandlådan:  $(systemctl is-active "$BOX_SOCKET" || true)"
     awk '/MemAvailable/ {print "Ledigt minne: " int($2 / 1024) " MB"}' /proc/meminfo
     say "Adresser:"
     addresses ;;
   logg) journalctl -u "$SERVICE" -n 80 --no-pager ;;
-  # Enabled and disabled too, so a restart of the Jetson does not change what was chosen.
+  # The program takes the models with it. Enabled and disabled too, so a restart of the Jetson does not change what was chosen.
   starta)
     stop_other
-    docker start "$CONTAINER" "$SEARCH_CONTAINER" >/dev/null
     sudo systemctl enable --quiet --now "$SERVICE"
     # Only when it holds: the installer turns it off otherwise.
     sudo systemctl enable --quiet --now "$BOX_SOCKET"
@@ -35,7 +34,6 @@ case "${1:-}" in
   stoppa)
     sudo systemctl disable --quiet --now "$SERVICE"
     box_off
-    docker stop "$CONTAINER" "$SEARCH_CONTAINER" >/dev/null
     say "Stoppat, även efter omstart. Starta igen med: $ID starta" ;;
   kopia)
     run kopia "${2:-$HOME}"
@@ -59,15 +57,14 @@ case "${1:-}" in
     [ "$answer" = ja ] || die "Inget har ändrats."
     if [ -f "$UNIT" ]; then
       sudo systemctl disable --now "$SERVICE"
-      sudo rm -f -- "$UNIT"
+      sudo rm -f -- "$UNIT" "$MODEL_UNITS/$CHAT.service" "$MODEL_UNITS/$SEARCHER.service"
+      sudo rm -rf -- "/var/cache/$ID"
       sudo systemctl daemon-reload
     fi
     box_remove
-    for name in "$CONTAINER" "$SEARCH_CONTAINER" "$CONTAINER-gammal" "$SEARCH_CONTAINER-gammal"; do
-      if has_container "$name"; then docker rm -f "$name" >/dev/null; fi
-    done
+    remove_containers
     sudo rm -f -- "$COMMAND"
-    rm -rf -- "$APP" "$OLD_APP" "$MODELS"
+    rm -rf -- "$APP" "$OLD_APP" "$MODELS" "$HOME_DIR/motor"
     say "Borttaget. Vill du även radera samtal, minne och dokument: rm -r $DATA" ;;
   *)
     help "kod" "ny engångskod för att koppla en enhet"
