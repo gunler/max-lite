@@ -168,6 +168,8 @@ Stopp efter varje etapp för Pers OK.
    1,0 GB på disken mot 2,0. Bilder läses med högst 1 120 bildtokens, för med motorns eget värde lästes brev och kvitton sämre.
    Det gäller även Windows, som har kvar llama.cpp b13643. En uppdatering från 1.3.1 tar bort containrarna först när den nya har
    svarat. Minnet sparar inte längre det som snart är över, som "just nu" och "idag", om Per inte ber om det.
+   Med 007:s egen modell, uppdaterad från 1.2.1 på Pers Jetson 2026-12-31: 41 tokens/s mot 27, 40 av 47 rätt mot 41, och minst
+   1,6 GB ledigt minne mot 1,7.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.

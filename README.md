@@ -9,7 +9,7 @@
 Samma assistent som [MAX Lite](https://github.com/gunler/max-lite), med en ocensurerad modell och i förklädnad.<br>
 Allt körs lokalt. Inget moln, ingen telemetri.
 
-[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q) · [Kravspec](SPEC.md)
+[Installera](#installera-eller-uppdatera) · [Kommandon](#kommandon-på-din-jetson) · [USB-sticka](#usb-sticka) · [UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.4.0-uno-q) · [Kravspec](SPEC.md)
 
 <img src="docs/bilder/chatt.png" width="860" alt="MAX 007 i hatt, solglasögon och trenchcoat svarar på en fråga om ett dokument och visar källorna under svaret">
 
@@ -21,7 +21,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 |---|---|---|
 | **Modell** | Nemotron 3.5 Bolt E2B | Gemma 4 E2B, ocensurerad |
 | **Utseende** | Sjömän och andra figurer, ljust och mörkt | Spioner i förklädnad, bara mörkt |
-| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | [MAX Lite 007 1.3.1](https://github.com/gunler/max-lite/releases/tag/v1.3.1-007) |
+| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | [MAX Lite 007 1.4.0](https://github.com/gunler/max-lite/releases/tag/v1.4.0-007) |
 | **Kommando på Jetson** | `max-lite` | `max-lite-007` |
 
 > [!WARNING]
@@ -29,7 +29,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 
 Funktionerna är desamma, och de två kan ligga bredvid varandra på samma sticka och samma Jetson.
 
-MAX Lite 007 finns även för [Arduino UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q), med ett ansikte på kortets LED-matris. Där körs modellen på en annan dator, i till exempel Ollama eller LM Studio. Koden finns på grenen [`uno-q-007`](https://github.com/gunler/max-lite/tree/uno-q-007).
+MAX Lite 007 finns även för [Arduino UNO Q](https://github.com/gunler/max-lite/releases/tag/v1.4.0-uno-q), med ett ansikte på kortets LED-matris. Där körs modellen på en annan dator, i till exempel Ollama eller LM Studio. Koden finns på grenen [`uno-q-007`](https://github.com/gunler/max-lite/tree/uno-q-007).
 
 ## Vad den kan
 
@@ -167,7 +167,7 @@ Stickan kör MAX Lite 007 på en dator med Windows eller en Jetson med JetPack 7
 MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`, och vara installerad på samma Jetson. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
 
 ### Skapa stickan på Windows
-Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.1-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
+Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.4.0-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
 
 1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
 2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och github.com och kontrolleras, ungefär 5,6 GB. Bryts det fortsätter det där det var nästa gång.
