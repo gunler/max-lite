@@ -9,7 +9,7 @@
 Kortet kör appen. Modellen kör du där du vill, i Ollama, LM Studio eller en annan server med OpenAI:s API.<br>
 Ingen telemetri.
 
-[Ladda ner](https://github.com/gunler/max-lite/releases/tag/v1.3.0-uno-q) · [Installera](#installera-eller-uppdatera) · [Servern](#servern-med-modellen) · [Ansiktet](#ansiktet-på-led-matrisen) · [Kommandon](#kommandon-på-kortet) · [Kravspec](SPEC.md)
+[Ladda ner](https://github.com/gunler/max-lite/releases/tag/v1.4.0-uno-q) · [Installera](#installera-eller-uppdatera) · [Servern](#servern-med-modellen) · [Ansiktet](#ansiktet-på-led-matrisen) · [Kommandon](#kommandon-på-kortet) · [Kravspec](SPEC.md)
 
 <img src="docs/bilder/chatt.png" width="860" alt="MAX 007 i hatt, solglasögon och trenchcoat svarar på en fråga om ett dokument och visar källorna under svaret">
 
@@ -67,7 +67,7 @@ Du behöver ett Arduino UNO Q med Debian 13, 500 MB ledigt utrymme och en server
 Kör det här på kortet, till exempel via SSH:
 
 ```bash
-curl -fL https://github.com/gunler/max-lite/releases/download/v1.3.0-uno-q/max-lite-uno-q.tar.gz | tar xz && bash max-lite-uno-q/installera.sh
+curl -fL https://github.com/gunler/max-lite/releases/download/v1.4.0-uno-q/max-lite-uno-q.tar.gz | tar xz && bash max-lite-uno-q/installera.sh
 ```
 
 Skriptet frågar efter kortets lösenord och skriver ut adressen, som slutar på `:8087`, och en engångskod. Första gången tar det ett par minuter extra, för då bygger kortet skissen till ansiktet. **Den ersätter den skiss som ligger på mikrokontrollern.** Saknas något av Arduinos bibliotek på kortet kan det hämtas från internet då.

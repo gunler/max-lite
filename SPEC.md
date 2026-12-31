@@ -185,6 +185,8 @@ Stopp efter varje etapp för Pers OK.
       Bilderna ritas i `matrix.py` och skickas genom Arduinos router till skissen i `installation/ansikte`, som installationen
       bygger på kortet. Rättvänt med USB-C åt höger, `max-lite-007 ansikte vand` vänder. Fel där stoppar inget annat.
       Provat på Pers kort 2026-12-28: fungerar, och hela tjänsten tar i vila cirka 2 % av en kärna och 72 MB.
+    - **10e. Bättre minne (1.4.0).** Per bad om den 2026-12-31. Minnet sparar inte längre det som snart är över, som "just nu" och
+      "idag", om Per inte ber om det. Motorbytet på Jetson berör inte kortet. Inte provat på kortet än.
 
 ## 8. Klart när
 - Installationen fungerar på en nyinstallerad Jetson med ett kommando.
