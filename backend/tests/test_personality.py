@@ -149,6 +149,25 @@ def test_the_open_instruction_is_left_out_when_something_was_found():
     assert prompt.OPEN not in start(last="Mailet och frågan")
 
 
+@pytest.mark.parametrize(
+    ("message", "found", "kept"),
+    [
+        ("Min dator är långsam just nu.", "Användaren har en långsam dator just nu.", False),
+        ("Jag ska till affären om en stund.", "Användaren ska till affären om en stund.", False),
+        ("Jag satt länge i telefonkö idag.", "Användaren satt länge i telefonkö i dag.", False),
+        # The fact beside it is what counts, and what the user asks for is always saved.
+        ("Idag började jag på Volvo.", "Användaren jobbar på Volvo.", True),
+        ("Kom ihåg att jag fastar idag.", "Användaren fastar idag.", True),
+        ("Från och med nu ska du svara kort.", "Användaren vill ha korta svar.", True),
+    ],
+)
+def test_what_is_soon_over_is_not_saved(client, says, finds, follow, message, found, kept):
+    finds(found)
+    says("Okej.")
+    follow(ask(client, message)["turn"])
+    assert texts(client) == ([found] if kept else [])
+
+
 def test_the_model_is_reminded_of_the_memories_when_the_question_is_about_the_user():
     def last(question, memories=({"text": "Hunden heter Bosse."},), **more):
         rows = [{"role": "user", "content": question}]
