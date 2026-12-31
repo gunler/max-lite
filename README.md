@@ -21,7 +21,7 @@ Allt körs lokalt. Inget moln, ingen telemetri.
 |---|---|---|
 | **Modell** | Nemotron 3.5 Bolt E2B | Gemma 4 E2B, ocensurerad |
 | **Utseende** | Sjömän och andra figurer, ljust och mörkt | Spioner i förklädnad, bara mörkt |
-| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | [MAX Lite 007 1.3.1](https://github.com/gunler/max-lite/releases/tag/v1.3.1-007) |
+| **Nedladdning** | Färdig under [Releases](https://github.com/gunler/max-lite/releases/latest) | [MAX Lite 007 1.4.0](https://github.com/gunler/max-lite/releases/tag/v1.4.0-007) |
 | **Kommando på Jetson** | `max-lite` | `max-lite-007` |
 
 > [!WARNING]
@@ -165,7 +165,7 @@ Stickan kör MAX Lite 007 på en dator med Windows eller en Jetson med JetPack 7
 MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`, och vara installerad på samma Jetson. De har egna data, portar, inloggningar och sandlådor. På Windows kan båda vara igång samtidigt om minnet räcker, på Jetson en i taget.
 
 ### Skapa stickan på Windows
-Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.1-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
+Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.4.0-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
 
 1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
 2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och ghcr.io och kontrolleras, ungefär 5,7 GB. Bryts det fortsätter det där det var nästa gång.
