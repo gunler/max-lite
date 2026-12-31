@@ -255,6 +255,7 @@ def run(runner: Runner) -> None:
             "chatt", CHAT_PORT, gpu, "-m", files["chat"], "--mmproj", files["vision"],
             "--alias", "chatt", "--ctx-size", "36864", "--jinja",
             "--lazy-mode", "on", "--load-mode", "mmap", "--temp", "1.0", "--top-p", "0.95",
+            "--image-max-tokens", "1120",  # with the default, letters and receipts are read worse
         )  # fmt: skip
         return runner.wait("chatt", f"http://127.0.0.1:{CHAT_PORT}/health")
 
