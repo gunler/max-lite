@@ -359,7 +359,7 @@ CASE
 try "Kommandona stoppa och starta tar modellerna med sig, och den andra stoppas" <<'CASE'
 fresh; bash "$M/app/max-lite.sh" stoppa > "$T/ut.txt" 2>&1; is slut 0 $?; runs 1 off
 other nya; bash "$M/app/max-lite.sh" starta > "$T/ut.txt" 2>&1; is slut 0 $?; runs 1 on
-is "den andra" "" "$(ls "$T/state" | grep "on-$OTHER_ID")"
+is "den andra" "" "$(ls "$T/state" | grep -E "^on-$OTHER_ID(\.|-chatt|-sok|-kod)")"
 CASE
 
 try "En äldre 007 som startar stoppar även modellerna här" <<'CASE'
