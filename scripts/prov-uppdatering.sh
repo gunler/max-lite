@@ -9,7 +9,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$REPO/installation/gemensamt.sh"
 export ID OTHER_ID PORT MODEL_PORT SEARCH_PORT ENGINE_VERSION
 # The last version with the engine in Docker, as it was. Its engine goes by another name there.
-LAST_DOCKER=v1.3.1
+LAST_DOCKER="v1.3.1${ID#max-lite}"  # v1.3.1-007 on that branch
 git -C "$REPO" cat-file -e "$LAST_DOCKER^{commit}" 2>/dev/null || { echo "Taggen $LAST_DOCKER saknas: git fetch --tags"; exit 1; }
 ALL=$(mktemp -d)
 trap 'rm -rf -- "$ALL"' EXIT
