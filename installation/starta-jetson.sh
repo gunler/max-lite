@@ -104,20 +104,16 @@ if [[ " $* " != *" --utan-kod "* ]]; then
   esac
 fi
 
-# Only 127.0.0.1: the model servers have no login of their own.
 serve() {
   local name=$1
   shift
-  LD_LIBRARY_PATH="$ENGINE" "$ENGINE/llama-server" --host 127.0.0.1 --parallel 1 --n-gpu-layers 999 \
-    --cache-ram 0 "$@" > "$LOGS/$name.txt" 2>&1 &
+  LD_LIBRARY_PATH="$ENGINE" "$ENGINE/llama-server" "${SERVE_ARGS[@]}" "$@" > "$LOGS/$name.txt" 2>&1 &
   pids+=($!)
 }
 say "Läser modellerna från stickan. Första gången tar det längst ..."
 begun=$SECONDS
-serve sok -m "$MODELS/$SEARCH" --alias bge-m3 --port "$SEARCH_PORT" --embeddings \
-  --pooling cls --ctx-size 2048 --batch-size 2048 --ubatch-size 2048
-serve chatt -m "$MODELS/$MODEL" --mmproj "$MODELS/$VISION" --alias chatt \
-  --port "$MODEL_PORT" --ctx-size 36864 --jinja --lazy-mode on --load-mode mmap --temp 1.0 --top-p 0.95
+serve sok -m "$MODELS/$SEARCH" "${SEARCH_ARGS[@]}"
+serve chatt -m "$MODELS/$MODEL" --mmproj "$MODELS/$VISION" "${CHAT_ARGS[@]}"
 # Not through a function: then its number would be that of a shell, and the app would live on.
 python3 -m max_lite starta <<< "$key" > "$LOGS/max-lite.txt" 2>&1 &
 pids+=($!)

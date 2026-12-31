@@ -24,8 +24,7 @@ target=$(readlink -f "$target")
 for file in "$MODEL" "$VISION" "$SEARCH"; do
   [ -f "$MODELS/$file" ] || die "Modellen $file saknas. Kör installationen igen."
 done
-engine=$(engine_image)
-[ -n "$engine" ] || die "Motorn saknas i Docker. Kör installationen igen."
+[ -x "$ENGINE/llama-server" ] || die "Motorn saknas. Kör installationen igen."
 
 stick="$target/$FOLDER"  # the other MAX Lite has its own folder beside it
 need=7
@@ -69,49 +68,19 @@ put "$VISION" "$VISION_SHA" "$VISION_BYTES"
 put "$MODEL" "$MODEL_SHA" "$MODEL_BYTES"
 
 step "2 av 4: Motorn"
-if [ "$(cat "$stick/motor/jetson/version.txt" 2>/dev/null)" = "$IMAGE" ]; then
-  say "Finns redan."
+if python3 "$APP/motor.py" "$APP/motor.txt" "$stick/motor/jetson" 2>/dev/null; then
+  say "Finns redan och är hel."
 else
-  work=$(mktemp -d)
-  trap 'rm -rf -- "$work"' EXIT
-  docker run --rm -i --network none --runtime nvidia -v "$work:/ut" --entrypoint bash "$engine" -s "$(id -u):$(id -g)" <<'INSIDE'
-set -euo pipefail
-program=$(readlink -f "$(command -v llama-server)")
-cp -L "$program" /ut/
-# The backends may be opened while running, so ldd on the program does not show them.
-mapfile -t plugins < <(find "$(dirname "$program")" "$(dirname "$program")/../lib" /usr/local/lib -name 'libggml*.so*' 2>/dev/null | sort -u)
-for file in "$program" "${plugins[@]}"; do
-  ldd "$file" | awk '$3 ~ /^\// {print $3}'
-done | sort -u > /tmp/libs
-printf '%s\n' "${plugins[@]}" >> /tmp/libs
-while IFS= read -r lib; do
-  [ -n "$lib" ] || continue
-  case "$(basename "$lib")" in
-    # These belong to the system or to the driver, and must be the ones on the computer.
-    ld-linux*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*) continue ;;
-    libcuda.so*|libnv*) continue ;;
-  esac
-  cp -L "$lib" /ut/
-done < /tmp/libs
-chown -R "$1" /ut
-INSIDE
-  rm -rf -- "$stick/motor/jetson.ny"
-  mkdir "$stick/motor/jetson.ny"
-  cp -- "$work"/* "$stick/motor/jetson.ny/"
-  missing=$(for file in "$stick/motor/jetson.ny"/*; do
-    LD_LIBRARY_PATH="$stick/motor/jetson.ny" ldd "$file" 2>/dev/null | grep "not found" || true
-  done | sort -u)
-  [ -z "$missing" ] || die "Motorn saknar filer: $missing"
-  printf '%s\n' "$IMAGE" > "$stick/motor/jetson.ny/version.txt"
-  rm -rf -- "$stick/motor/jetson"
-  mv -- "$stick/motor/jetson.ny" "$stick/motor/jetson"
-  say "$(du -sh "$stick/motor/jetson" | cut -f1) kopierat."
+  say "Kopierar (1 GB) ..."
+  python3 "$APP/motor.py" "$APP/motor.txt" "$stick/motor/jetson" "$ENGINE" ||
+    die "Motorn blev inte hel på stickan. Prova igen, eller en annan sticka."
 fi
+rm -rf -- "$stick/motor/docker"  # from 1.3.1 or older, for installing with Docker
 
 step "3 av 4: Programmet"
 rm -rf -- "$stick/program.ny"
 mkdir "$stick/program.ny"
-cp -R -- "$APP/bibliotek" "$APP"/*.sh "$APP/motor.py" "$APP/LAS-MIG.txt" "$stick/program.ny/"
+cp -R -- "$APP/bibliotek" "$APP"/*.sh "$APP/motor.py" "$APP/motor.txt" "$APP/LAS-MIG.txt" "$stick/program.ny/"
 rm -rf -- "$stick/program"
 mv -- "$stick/program.ny" "$stick/program"
 cp -- "$APP/starta-jetson.sh" "$APP/LAS-MIG.txt" "$stick/"

@@ -82,7 +82,7 @@ flowchart LR
 **Läge:** version 1.3. Webb, Djupsök och Mail är provade med modellen på Jetson. Gmail är provat med ett riktigt konto. Hotmail och egen mailserver är bara provade med påhittade konton. USB-stickan är provad på Jetson, även för att installera från den, och på Windows med Intel, Nvidia, AMD och bara processor. Säkerhetskopian är ännu inte provad på Jetson.
 
 ## Installera eller uppdatera
-Du behöver JetPack 7, 8 GB minne och upp till 19 GB ledigt utrymme.
+Du behöver JetPack 7, 8 GB minne och upp till 9 GB ledigt utrymme.
 
 1. Bygg paketet på Windows-datorn (kräver Node och uv):
 
@@ -170,12 +170,12 @@ MAX Lite kan ligga på samma sticka, i mappen `MAX-Lite`, och vara installerad p
 Ladda ner `MAX-Lite-007-sticka.exe` från [släppet av 007](https://github.com/gunler/max-lite/releases/tag/v1.3.1-007). Det är gjort för datorer med Windows 10 eller 11 (64 bitar), och kräver varken installation eller administratör.
 
 1. Sätt i en sticka på minst 16 GB, helst snabb USB 3 och formaterad som exFAT.
-2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och ghcr.io och kontrolleras, ungefär 5,7 GB. Bryts det fortsätter det där det var nästa gång.
-3. Klart. Samma sticka fungerar på både Windows och Jetson, och tar cirka 6,7 GB.
+2. Starta programmet, välj stickan och tryck på **Skapa stickan**. Modellerna och motorn till Jetson hämtas från huggingface.co och github.com och kontrolleras, ungefär 5,6 GB. Bryts det fortsätter det där det var nästa gång.
+3. Klart. Samma sticka fungerar på både Windows och Jetson, och tar cirka 6,1 GB.
 
 - Programmet formaterar inte och rör inget annat på stickan. Finns MAX Lite 007 redan där uppdateras både Windows- och Jetson-delen, och samtal och dokument finns kvar.
 - Programmet är inte signerat, så Windows kan varna första gången. Välj **Mer information** och sedan **Kör ändå**. Kontrollsumman står vid nedladdningen.
-- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet, tillsammans med motorns delar från `motor\docker` på en annan sticka.
+- Saknar datorn internet lägger du de tre modellfilerna i en mapp som heter `modeller` bredvid programmet, tillsammans med de två arkiven med motorn till Jetson. Adresserna till dem står i [`installation/motor.txt`](installation/motor.txt).
 
 ### På Windows
 Dubbelklicka på `Starta-Windows` i mappen `MAX-Lite-007` på stickan och välj ett lösenord. Grafikkort från AMD, Intel eller Nvidia används om det går, annars processorn. Bara den egna datorn når MAX Lite 007, om du inte startar med `--natverk`. Sandlådan för kod provas av sig själv vid varje start och stängs av om den inte håller tätt. Den behöver ingen administratör. Program som använder `asyncio`, `tkinter` eller `ctypes` går inte att köra i den.
@@ -189,7 +189,7 @@ Starta med `bash /sökväg/till/stickan/MAX-Lite-007/starta-jetson.sh` och välj
 - Installationen får adressen `:8087` och kommandot `max-lite-007`. Är MAX Lite igång stoppas den, för båda får inte plats i minnet. Byt med `max-lite-007 starta` och `max-lite starta`: den som startas stoppar den andra.
 - Vill du hoppa över frågan: `--kor` eller `--installera`.
 - Stickan har egna enheter och egna data. Inget synkas med installationen.
-- `max-lite-007 sticka` på en Jetson gör eller uppdaterar också en sticka, men utan motorn för installation. Installerar du från en sådan hämtas motorn från internet.
+- `max-lite-007 sticka` på en Jetson gör eller uppdaterar också en sticka, men utan Windows-delen.
 
 **Lösenord på stickan.** Första gången du startar från stickan, eller gör en ny, kan du välja ett lösenord. Då krypteras samtal, minne, dokument och bilder, och lösenordet behövs vid varje start.
 
